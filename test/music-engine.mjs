@@ -260,16 +260,15 @@ function pumpScheduler(ctx, seconds, stepSec = 0.05) {
 
 try {
   // 1. Contract check: COURSE_TRACKS
-  const expectedIds = ['pumpkin', 'gargoyle', 'maple', 'moab', 'echo', 'milo', 'turtle', 'brook', 'menu'];
-  const courseIds = ['pumpkin', 'gargoyle', 'maple', 'moab', 'echo', 'milo', 'turtle', 'brook'];
+  const expectedIds = ['riverfront', 'mall', 'menu'];
+  const courseIds = ['riverfront', 'mall'];
   assert(
     expectedIds.every((id) => COURSE_TRACKS[id] && COURSE_TRACKS[id].id === id),
-    'COURSE_TRACKS contains all 5 required tracks (4 courses + menu)'
+    'COURSE_TRACKS contains both urban courses + menu'
   );
-  assert(COURSE_TRACKS.pumpkin.title === 'Sunlit Live Oaks' && COURSE_TRACKS.pumpkin.bpm === 92, 'pumpkin metadata matches contract');
-  assert(COURSE_TRACKS.gargoyle.title === 'Tradewind Canopy' && COURSE_TRACKS.gargoyle.bpm === 96, 'gargoyle metadata matches contract');
-  assert(COURSE_TRACKS.maple.title === 'October Gold' && COURSE_TRACKS.maple.bpm === 84, 'maple metadata matches contract');
-  assert(COURSE_TRACKS.moab.title === 'Red Rock Horizon' && COURSE_TRACKS.moab.bpm === 80, 'moab metadata matches contract');
+  assert(COURSE_TRACKS.riverfront.title === 'Riverfront Shuffle' && COURSE_TRACKS.riverfront.bpm === 84, 'riverfront metadata matches contract');
+  assert(COURSE_TRACKS.mall.title === 'Upper Level' && COURSE_TRACKS.mall.bpm === 76, 'mall metadata matches contract');
+  assert(Object.keys(COURSE_TRACKS).length === 3, 'no tracks left over from the outdoor courses');
   assert(COURSE_TRACKS.menu.title === 'Golden Fairway' && COURSE_TRACKS.menu.bpm === 78, 'menu metadata matches contract');
 
   // 2. Engine API & idempotent attach
@@ -311,12 +310,12 @@ try {
 
   // 5. Crossfade switching between courses
   const rampsBeforeSwitch = ctx.stats.ramps.length;
-  engine.playCourse('pumpkin');
+  engine.playCourse('riverfront');
   const newRamps = ctx.stats.ramps.slice(rampsBeforeSwitch);
   const hasFadeOut = newRamps.some((r) => r.name === 'gain' && r.type === 'linear' && r.val <= 0.001);
   const hasFadeIn = newRamps.some((r) => r.name === 'gain' && r.type === 'linear' && r.val === 1);
   assert(hasFadeOut && hasFadeIn, 'switching courses schedules smooth fade-out and fade-in ramps');
-  assert(engine.getCurrentTrack().id === 'pumpkin', 'getCurrentTrack() updates immediately on crossfade');
+  assert(engine.getCurrentTrack().id === 'riverfront', 'getCurrentTrack() updates immediately on crossfade');
 
   // 6. Mute / Unmute & Volume control
   engine.setMuted(true);
@@ -440,7 +439,7 @@ try {
   assert(ctx.stats.oscillators === oscUnknownBefore, 'playStinger() safely ignores unknown kind');
 
   // 8. Tab-visibility suspend() & resume() hygiene (zero burst notes on backgrounding)
-  engine.playCourse('pumpkin');
+  engine.playCourse('riverfront');
   pumpScheduler(ctx, 0.5, 0.05);
   const rampsBeforeSuspend = ctx.stats.ramps.length;
   engine.suspend();

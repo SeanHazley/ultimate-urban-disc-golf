@@ -1,10 +1,10 @@
 @echo off
 setlocal
-title Disc Golf - playtest server
+title Ultimate Urban Disc Golf - playtest server
 cd /d "%~dp0"
 
 rem Live dev server: edits to src/ show up on browser refresh, no rebuild.
-rem Optional: pass a course and hole, e.g.  "Playtest Disc Golf.bat" brook 3
+rem Optional: pass a course and hole, e.g.  "Playtest Disc Golf.bat" mall 3
 where node >nul 2>&1
 if errorlevel 1 (
   echo Node.js is required for the playtest server. Get it from https://nodejs.org/

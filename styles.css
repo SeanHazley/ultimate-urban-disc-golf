@@ -36,14 +36,8 @@
 }
 
 /* Course accents: the HUD flag, menu highlights and cards pick these up. */
-body[data-course='pumpkin'], .course-pick[data-course='pumpkin'] { --accent: #f08a24; --deep: #1e3a27; }
-body[data-course='gargoyle'], .course-pick[data-course='gargoyle'] { --accent: #2fb59a; --deep: #182b29; }
-body[data-course='maple'], .course-pick[data-course='maple'] { --accent: #e0502f; --deep: #3a2419; }
-body[data-course='moab'], .course-pick[data-course='moab'] { --accent: #e07a3a; --deep: #4a2417; }
-body[data-course='echo'], .course-pick[data-course='echo'] { --accent: #8fb04a; --deep: #2c3a1c; }
-body[data-course='milo'], .course-pick[data-course='milo'] { --accent: #4f9a78; --deep: #183428; }
-body[data-course='turtle'], .course-pick[data-course='turtle'] { --accent: #b8a24a; --deep: #2e2c16; }
-body[data-course='brook'], .course-pick[data-course='brook'] { --accent: #c0603e; --deep: #36190f; }
+body[data-course='riverfront'], .course-pick[data-course='riverfront'] { --accent: #3fb6c8; --deep: #16283a; }
+body[data-course='mall'], .course-pick[data-course='mall'] { --accent: #e8a23a; --deep: #3a2a18; }
 
 * {
   box-sizing: border-box;
@@ -1398,7 +1392,7 @@ input[type='range']::-moz-range-thumb {
 .wm-line {
   font-family: var(--f-display);
   font-stretch: condensed;
-  font-size: clamp(92px, 13vw, 176px);
+  font-size: clamp(80px, 11.5vw, 156px);
   font-weight: 900;
   line-height: 0.8;
   letter-spacing: 0.005em;
@@ -1410,6 +1404,15 @@ input[type='range']::-moz-range-thumb {
   color: transparent;
   -webkit-text-stroke: 2.5px var(--paper);
   padding-left: 0.32em;
+}
+
+/* "Ultimate": a small spaced-out kicker above the big lines. */
+.wm-kicker {
+  font-size: clamp(30px, 4.2vw, 56px);
+  letter-spacing: 0.24em;
+  line-height: 1;
+  margin-bottom: 0.12em;
+  color: var(--blaze);
 }
 
 .wordmark-arc {
@@ -2699,7 +2702,8 @@ td.dim {
   .hint { display: none; }
   .slider-row { margin-bottom: 7px; }
   .keys { display: none; }
-  .wm-line { font-size: clamp(72px, 11vw, 140px); }
+  .wm-line { font-size: clamp(64px, 9.5vw, 124px); }
+  .wm-kicker { font-size: clamp(26px, 3.4vw, 44px); }
   .ti-label { font-size: 25px; }
   .trail-primary .ti-label { font-size: 32px; }
   .course-sketch { height: 90px; }
@@ -2758,10 +2762,6 @@ td.dim {
   }
 }
 
-/* Eight courses: four across on wide screens. */
-@media (min-width: 1500px) {
-  .course-choices { grid-template-columns: repeat(4, minmax(0, 1fr)); width: min(1400px, 100%); }
-}
 
 /* ---- Simple throw controls (default). Pro sliders live behind a setting. ---- */
 body:not(.pro-controls) .pro-only { display: none !important; }

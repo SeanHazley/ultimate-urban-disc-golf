@@ -1,22 +1,27 @@
 import * as THREE from 'three';
-import * as COURSE_MOD from './course.js';
 import {
   COURSES,
-  PARKING,
-  SWAMPS,
-  LAKE,
-  GARDEN_PONDS,
-  MAPLE_HILL_PONDS,
+  URBAN_WATER,
+  SOLIDS,
+  POSTS,
+  OB_ZONES,
+  LAWNS,
   coursePar,
   holeDistance,
   holeAimPoint,
   holeYaw,
   holePath,
   isInWater,
-  isOnPavement,
   isSafeLie,
   BASKET_SCALE,
   inPark,
+  obZoneAt,
+  solidAt,
+  solidAtHeight,
+  ceilingAt,
+  clearOfSolids,
+  solidContact,
+  SOLID_BOUNCE,
   feet,
   getSurfaceType,
   SURFACE_FRICTION,
@@ -29,8 +34,6 @@ import { createPlatform } from './platform.js';
 
 const platform = createPlatform();
 
-const getMoabPools = () => COURSE_MOD.MOAB_POOLS || [];
-const getRegionWater = (courseId) => (COURSE_MOD.REGION_WATER || []).filter((w) => !courseId || w.course === courseId);
 const getDiscMoulds = () => FLIGHT_MOD.DISC_MOULDS || {};
 const getRecommendedDisc = (dist) => (FLIGHT_MOD.recommendedDisc ? FLIGHT_MOD.recommendedDisc(dist) : 'fairway');
 
@@ -140,7 +143,7 @@ renderer.shadowMap.autoUpdate = false;
 renderer.shadowMap.needsUpdate = true;
 
 const scene = new THREE.Scene();
-// Keep camera.far at 1200 so Milo McIver's Mt. Hood silhouette (~950m) stays unclipped
+// camera.far 1200 keeps the far skyline and the river's far bank in view
 const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.08, 1200);
 camera.position.set(0, 8, 100);
 
@@ -151,8 +154,8 @@ const MAX_STROKES = 8;
 
 const state = {
   mode: 'title',
-  courseId: 'pumpkin',
-  lastCourseId: 'pumpkin',
+  courseId: 'riverfront',
+  lastCourseId: 'riverfront',
   holeIndex: 0,
   strokes: 0,
   scores: [],
@@ -1189,18 +1192,18 @@ class ParticleFX {
   }
 
   turfBurst(pos, vel, count = 14) {
-    const surf = getSurfaceType(pos.x, pos.z, currentHole());
-    const isMoab = state.courseId === 'moab';
+    const surf = getSurfaceType(pos.x, pos.z);
     for (let i = 0; i < count; i++) {
       const sp = 0.8 + Math.random() * 2.2;
       const ang = Math.random() * Math.PI * 2;
       let r; let g; let b;
-      if (surf === 'sandstone' || (isMoab && surf === 'rough')) {
-        r = 0.74 + Math.random() * 0.14; g = 0.34 + Math.random() * 0.12; b = 0.20 + Math.random() * 0.06;
-      } else if (surf === 'sand') {
-        r = 0.82 + Math.random() * 0.12; g = 0.60 + Math.random() * 0.12; b = 0.36 + Math.random() * 0.08;
-      } else if (surf === 'leaf') {
-        r = 0.50 + Math.random() * 0.14; g = 0.34 + Math.random() * 0.10; b = 0.18;
+      if (surf === 'tile') {
+        // Scuff dust off polished tile: pale and sparse.
+        const v = 0.78 + Math.random() * 0.14;
+        r = v; g = v * 0.97; b = v * 0.92;
+      } else if (surf === 'concrete') {
+        const v = 0.52 + Math.random() * 0.16;
+        r = v; g = v * 0.98; b = v * 0.94;
       } else if (Math.random() < 0.35) {
         r = 0.42 + Math.random() * 0.1; g = 0.28 + Math.random() * 0.08; b = 0.15;
       } else {
@@ -1253,6 +1256,25 @@ class ParticleFX {
         1.2 + Math.random() * 0.7,
         2.2,
         0.96
+      );
+    }
+  }
+
+  // Grit off a wall, column or kerb: the colour of what was hit.
+  dustBurst(pos, normal, count = 8, r = 0.7, g = 0.68, b = 0.64) {
+    for (let i = 0; i < count; i++) {
+      const k = 0.85 + Math.random() * 0.3;
+      this.spawn(
+        pos.x,
+        pos.y,
+        pos.z,
+        normal.x * 1.6 + (Math.random() - 0.5) * 1.3,
+        0.5 + Math.random() * 1.4,
+        normal.z * 1.6 + (Math.random() - 0.5) * 1.3,
+        Math.min(1, r * k), Math.min(1, g * k), Math.min(1, b * k),
+        0.35 + Math.random() * 0.3,
+        9.0,
+        0.88
       );
     }
   }
@@ -1536,7 +1558,7 @@ function currentHole() {
 }
 
 function activeCourse() {
-  return COURSES[state.courseId] || COURSES.pumpkin;
+  return COURSES[state.courseId] || COURSES.riverfront;
 }
 
 function activeHoles() {
@@ -1563,16 +1585,13 @@ let landMarkInWater = false;
 // only gets there by way of a tree.
 let landMarkTreeStop = false;
 
-// Where the live flight ends early (splash, path landing, out of bounds),
-// so the guide ends in the same place. Mirrors the checks in the flight loop.
-function guideFlightEnds(p) {
+// Where the live flight ends early (splash, a roof, out of bounds), so the
+// guide ends in the same place. Mirrors the checks in the flight loop.
+function guideFlightEnds(p, f) {
+  if (f && f.roofOut) return true;
   if (!inPark(p.x, p.z)) return true;
   if (isInWater(p.x, p.z)) return p.y < 0.25;
-  if (p.y < 0.2 && isOnPavement(p.x, p.z)) {
-    const dx = p.x - throwState.lie.x;
-    const dz = p.z - throwState.lie.z;
-    return dx * dx + dz * dz > 100;
-  }
+  if (p.y < OB_LAND_Y && obZoneAt(p.x, p.z)) return true;
   return false;
 }
 
@@ -1583,10 +1602,13 @@ function guideMandoMiss(prevZ, p) {
 }
 
 function guideTreeContact(f) {
-  // Same gate as the live flight: no tree checks over water or low on a path.
-  if (isInWater(f.pos.x, f.pos.z)) return false;
-  if (f.pos.y < 0.2 && isOnPavement(f.pos.x, f.pos.z)) return false;
-  return Boolean(treeInteraction(f));
+  // A wall or ceiling ricochet counts like a tree: the line only gets there
+  // by way of something solid.
+  const walled = Boolean(f.solidHit);
+  f.solidHit = null;
+  // Same gate as the live flight: no tree checks over water.
+  if (isInWater(f.pos.x, f.pos.z)) return walled;
+  return Boolean(treeInteraction(f)) || walled;
 }
 
 function syncLandMarkColor() {
@@ -2049,11 +2071,24 @@ function basketContact(f, pos, speed) {
   return kind;
 }
 
+// A disc that comes down in an out-of-bounds zone (a road, the rail tracks)
+// below this height is out; above it, it is only flying over.
+const OB_LAND_Y = 0.5;
+const _solidPrev = { x: 0, y: 0, z: 0 };
+
+// The same deterministic hash the trees use, for the tilt a wall knocks in.
+function wallKick(f, s, salt) {
+  let h = (f.seed ^ Math.imul(Math.round(s.x * 10), 0x27d4eb2d) ^ Math.imul(Math.round(s.z * 10), 0x165667b1) ^ Math.imul((f.solidHits | 0) + salt, 0x9e3779b1)) >>> 0;
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b) >>> 0;
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35) >>> 0;
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
 function stepThrow(f, dt = FLIGHT_DT, wind = state.wind) {
   // Ground friction is only read near or on the ground (skip terrain lookup while airborne)
   if (f.rolling || f.pos.y < 0.28) {
-    const surf = getSurfaceType(f.pos.x, f.pos.z, currentHole());
-    f.friction = SURFACE_FRICTION[surf] || 4.2;
+    const surf = getSurfaceType(f.pos.x, f.pos.z);
+    f.friction = SURFACE_FRICTION[surf] || 3.9;
   }
 
   // Boundary layer wind shear: near the ground, surface roughness reduces horizontal wind speed
@@ -2061,7 +2096,30 @@ function stepThrow(f, dt = FLIGHT_DT, wind = state.wind) {
   const windFactor = THREE.MathUtils.clamp(Math.pow(yAboveGround / 2.2, 0.28), 0.38, 1.0);
   _localWind.x = wind.x * windFactor;
   _localWind.z = wind.z * windFactor;
-  return stepFlight(f, dt, _localWind);
+  _solidPrev.x = f.pos.x;
+  _solidPrev.y = f.pos.y;
+  _solidPrev.z = f.pos.z;
+  const status = stepFlight(f, dt, _localWind);
+
+  // Walls, ceilings and roofs. Shared by the live flight and the aim guide,
+  // so the guide shows every bank shot exactly.
+  const hit = solidContact(_solidPrev, f.pos, f.vel);
+  if (!hit) return status;
+  if (hit.kind === 'roof') {
+    f.roofOut = hit.solid;
+    return 'stop';
+  }
+  f.solidHits = (f.solidHits | 0) + 1;
+  if (hit.kind === 'side') {
+    // A wall strike bleeds spin and knocks the disc off its tilt.
+    const hard = hit.solid.mat === 'fence' ? 0.6 : 0.45;
+    f.spin = Math.max(0.2, f.spin * hard);
+    f.hyzer = THREE.MathUtils.clamp(f.hyzer + (wallKick(f, hit.solid, 1) - 0.5) * 0.7, -1.3, 1.3);
+  } else if (hit.kind === 'ceiling') {
+    f.spin = Math.max(0.2, f.spin * 0.7);
+  }
+  f.solidHit = hit;
+  return status;
 }
 
 function orientFlyingDisc(f) {
@@ -2134,6 +2192,23 @@ function treeInteraction(f) {
     const nz = dz / lenN;
     p.x = tree.x + nx * (tree.r + 0.14);
     p.z = tree.z + nz * (tree.r + 0.14);
+    if (tree.mat) {
+      // A lamp post, column, trash can or railing: bounce by its material,
+      // the same as a wall, with no lift from branches.
+      const [e, keep] = SOLID_BOUNCE[tree.mat] || SOLID_BOUNCE.concrete;
+      const vn = v.x * nx + v.z * nz;
+      if (vn < 0) {
+        const tx = v.x - vn * nx;
+        const tz = v.z - vn * nz;
+        v.x = tx * keep - vn * e * nx;
+        v.z = tz * keep - vn * e * nz;
+        v.y *= 0.7;
+      }
+      f.hyzer = THREE.MathUtils.clamp(f.hyzer + (treeKick(f, tree, 1) - 0.5) * 0.7, -1.3, 1.3);
+      f.spin = Math.max(0.2, f.spin * 0.45);
+      f.treeContacts = (f.treeContacts | 0) + 1;
+      return { kind: 'trunk', nx, nz, c: tree };
+    }
     // 2D elastic collision with the cylindrical trunk.
     const vDotN = v.x * nx + v.z * nz;
     if (vDotN < 0) {
@@ -2149,7 +2224,7 @@ function treeInteraction(f) {
     f.hyzer = THREE.MathUtils.clamp(f.hyzer + (treeKick(f, tree, 1) - 0.5) * 0.8, -1.3, 1.3);
     f.spin = Math.max(0.2, f.spin * 0.38);
     f.treeContacts = (f.treeContacts | 0) + 1;
-    return { kind: 'trunk', nx, nz };
+    return { kind: 'trunk', nx, nz, c: tree };
   }
   const canopy = canopyGraze(p);
   if (canopy && canopy !== f.lastGraze) {
@@ -2174,7 +2249,8 @@ function treeHit(p) {
   const pz = p.z;
   if (world.queryColliders) {
     world.queryColliders(px, pz, 0.25, (c) => {
-      if (py > c.h + 0.4) return false;
+      // Trees reach a little above their measured height; posts don't.
+      if (py > c.h + (c.canopyR ? 0.4 : 0.05)) return false;
       const dx = px - c.x;
       const dz = pz - c.z;
       const rr = c.r + 0.11;
@@ -2187,7 +2263,7 @@ function treeHit(p) {
     return hit;
   }
   for (const c of world.colliders) {
-    if (py > c.h + 0.4) continue;
+    if (py > c.h + (c.canopyR ? 0.4 : 0.05)) continue;
     const dx = px - c.x;
     const dz = pz - c.z;
     const rr = c.r + 0.11;
@@ -2871,6 +2947,13 @@ function placeThrowerAtLie() {
 const WIND_SCALE = { calm: 0.25, standard: 1.0, pro: 1.65 };
 
 function rollWind() {
+  if (activeCourse().indoor) {
+    // Indoors the air is still, whatever the wind setting.
+    state.wind.set(0, 0, 0);
+    state.windLabel = 'Indoors · calm';
+    if (typeof music !== 'undefined' && music) music.setWindIntensity?.(0);
+    return;
+  }
   const scale = WIND_SCALE[state.windMode] ?? 1.0;
   const speed = (0.4 + Math.random() * 2.4) * scale;
   const ang = Math.random() * Math.PI * 2;
@@ -2900,12 +2983,9 @@ function showToast(text, kind = 'good', ms = 1600, sub = '') {
 }
 
 const LIE_LABELS = {
-  green: 'Circle 1',
-  sandstone: 'Slickrock',
-  sand: 'Desert Wash',
-  leaf: 'Pine Straw',
-  pavement: 'Path',
-  fairway: 'Fairway',
+  tile: 'Mall Floor',
+  concrete: 'Concrete',
+  lawn: 'Lawn',
   rough: 'Rough',
   water: 'Water Drop',
 };
@@ -2954,8 +3034,8 @@ function updateHud() {
     if (state.strokes === 0) {
       lieReadout.textContent = 'Tee Pad';
     } else {
-      const surf = getSurfaceType(throwState.lie.x, throwState.lie.z, h);
-      lieReadout.textContent = LIE_LABELS[surf] || 'Fairway';
+      const surf = getSurfaceType(throwState.lie.x, throwState.lie.z);
+      lieReadout.textContent = LIE_LABELS[surf] || 'Concrete';
     }
   }
 
@@ -3083,7 +3163,7 @@ function simulateCarry() {
     const contact = basketContact(f, f.pos, Math.hypot(f.vel.x, f.vel.y, f.vel.z));
     if (contact === 'in') return Math.hypot(h.basket[0] - thrower.position.x, h.basket[2] - thrower.position.z);
     if (contact) basketBounce(f.vel, contact);
-    if (guideFlightEnds(f.pos)) break;
+    if (guideFlightEnds(f.pos, f)) break;
     guideTreeContact(f);
     if (s === 'stop') break;
   }
@@ -3158,7 +3238,7 @@ function updatePreview() {
         bHit = contact;
         basketBounce(f.vel, contact);
       }
-      if (guideFlightEnds(f.pos)) {
+      if (guideFlightEnds(f.pos, f)) {
         s = 'stop';
         break;
       }
@@ -3288,63 +3368,19 @@ function drawMinimap(force = false) {
     maxX += 14;
     minZ -= 14;
     maxZ += 14;
+    // East is to the left in the 3D view (north is +z), so the map runs x
+    // right-to-left; then the map turns the same way the player does.
     const sx = (w - pad * 2) / (maxX - minX);
     const sz = (h - pad * 2) / (maxZ - minZ);
-    const mapX = (x) => pad + (x - minX) * sx;
+    const mapX = (x) => w - (pad + (x - minX) * sx);
     const mapZ = (z) => h - (pad + (z - minZ) * sz);
     miniBgXform = { mapX, mapZ };
 
+    const pal = MAP_PALETTES[state.courseId] || MAP_PALETTES.riverfront;
     bgCtx.clearRect(0, 0, w, h);
-    bgCtx.fillStyle = state.courseId === 'moab' ? '#2a1711' : '#1a2c1c';
+    bgCtx.fillStyle = pal.ground;
     bgCtx.fillRect(0, 0, w, h);
-
-    if (state.courseId === 'pumpkin') {
-      bgCtx.fillStyle = '#3a3a38';
-      bgCtx.fillRect(mapX(PARKING.x0), mapZ(PARKING.z1), (PARKING.x1 - PARKING.x0) * sx, (PARKING.z1 - PARKING.z0) * sz);
-      bgCtx.fillStyle = '#24382c';
-      for (const s of SWAMPS) {
-        bgCtx.beginPath();
-        bgCtx.ellipse(mapX(s.x), mapZ(s.z), s.rx * sx, s.rz * sz, 0, 0, Math.PI * 2);
-        bgCtx.fill();
-      }
-      bgCtx.fillStyle = '#2a5e5a';
-      bgCtx.beginPath();
-      bgCtx.ellipse(mapX(LAKE.x), mapZ(LAKE.z), LAKE.rx * sx, LAKE.rz * sz, 0, 0, Math.PI * 2);
-      bgCtx.fill();
-    } else if (state.courseId === 'gargoyle') {
-      bgCtx.fillStyle = '#2a5e5a';
-      for (const p of GARDEN_PONDS) {
-        bgCtx.beginPath();
-        bgCtx.ellipse(mapX(p.x), mapZ(p.z), p.rx * sx, p.rz * sz, 0, 0, Math.PI * 2);
-        bgCtx.fill();
-      }
-    } else if (state.courseId === 'maple') {
-      bgCtx.fillStyle = '#225256';
-      for (const p of MAPLE_HILL_PONDS) {
-        bgCtx.beginPath();
-        bgCtx.ellipse(mapX(p.x), mapZ(p.z), p.rx * sx, p.rz * sz, 0, 0, Math.PI * 2);
-        bgCtx.fill();
-      }
-      bgCtx.fillStyle = '#8a241c';
-      bgCtx.fillRect(mapX(-7), mapZ(198), 14 * sx, 20 * sz);
-      bgCtx.fillStyle = '#f4f1e8';
-      bgCtx.font = '7px sans-serif';
-      bgCtx.fillText('BARN', mapX(-6), mapZ(186));
-    } else if (COURSES[state.courseId]?.region) {
-      for (const p of getRegionWater(state.courseId)) {
-        bgCtx.fillStyle = p.kind === 'bayou' ? '#24402e' : '#226562';
-        bgCtx.beginPath();
-        bgCtx.ellipse(mapX(p.x), mapZ(p.z), p.rx * sx, p.rz * sz, 0, 0, Math.PI * 2);
-        bgCtx.fill();
-      }
-    } else if (state.courseId === 'moab') {
-      bgCtx.fillStyle = '#1b787c';
-      for (const p of getMoabPools()) {
-        bgCtx.beginPath();
-        bgCtx.ellipse(mapX(p.x), mapZ(p.z), p.rx * sx, p.rz * sz, 0, 0, Math.PI * 2);
-        bgCtx.fill();
-      }
-    }
+    drawUrbanFeatures(bgCtx, mapX, mapZ, sx, sz, state.courseId, pal, false);
 
     const curH = currentHole();
     for (const hole of holes) {
@@ -3406,67 +3442,100 @@ function drawMinimap(force = false) {
 }
 
 const MAP_PALETTES = {
-  echo: {
-    bgInner: '#1a2a1a', bgOuter: '#0e170e', contour: 'rgba(200, 196, 160, 0.1)',
-    fairway: 'rgba(110, 160, 70, 0.27)', fairwayActive: 'rgba(146, 196, 92, 0.5)',
-    green: 'rgba(124, 182, 80, 0.36)', water: '#246a6a', shore: 'rgba(190, 180, 150, 0.3)',
+  riverfront: {
+    bgInner: '#1d2328', bgOuter: '#0f1316', contour: 'rgba(150, 190, 220, 0.06)',
+    fairway: 'rgba(214, 196, 150, 0.2)', fairwayActive: 'rgba(242, 214, 140, 0.42)',
+    green: 'rgba(236, 200, 110, 0.3)', water: '#24566e', shore: 'rgba(170, 186, 196, 0.28)',
+    ground: '#262a2e', lawn: 'rgba(84, 140, 72, 0.5)', building: 'rgba(118, 122, 130, 0.82)',
+    buildingEdge: 'rgba(225, 230, 236, 0.28)', overhead: 'rgba(170, 176, 186, 0.2)',
+    ob: 'rgba(214, 64, 52, 0.22)', obEdge: 'rgba(236, 96, 80, 0.55)', post: 'rgba(230, 226, 214, 0.55)',
   },
-  milo: {
-    bgInner: '#14261e', bgOuter: '#0a1410', contour: 'rgba(120, 190, 160, 0.09)',
-    fairway: 'rgba(80, 150, 96, 0.27)', fairwayActive: 'rgba(104, 190, 124, 0.5)',
-    green: 'rgba(90, 176, 110, 0.36)', water: '#1f6a78', shore: 'rgba(170, 176, 160, 0.3)',
-  },
-  turtle: {
-    bgInner: '#1d2416', bgOuter: '#10140b', contour: 'rgba(200, 186, 110, 0.09)',
-    fairway: 'rgba(120, 150, 70, 0.27)', fairwayActive: 'rgba(160, 190, 90, 0.5)',
-    green: 'rgba(140, 170, 80, 0.36)', water: '#2a4a36', shore: 'rgba(120, 104, 70, 0.34)',
-  },
-  brook: {
-    bgInner: '#1e1812', bgOuter: '#100c08', contour: 'rgba(200, 120, 90, 0.09)',
-    fairway: 'rgba(110, 140, 80, 0.27)', fairwayActive: 'rgba(150, 180, 100, 0.5)',
-    green: 'rgba(130, 160, 90, 0.36)', water: '#225a5e', shore: 'rgba(150, 120, 90, 0.3)',
-  },
-  pumpkin: {
-    bgInner: '#182b1b',
-    bgOuter: '#0e1810',
-    contour: 'rgba(154, 206, 118, 0.09)',
-    fairway: 'rgba(78, 150, 62, 0.27)',
-    fairwayActive: 'rgba(108, 192, 86, 0.50)',
-    green: 'rgba(96, 178, 76, 0.36)',
-    water: '#226562',
-    shore: 'rgba(214, 192, 146, 0.28)',
-  },
-  gargoyle: {
-    bgInner: '#132620',
-    bgOuter: '#0a1411',
-    contour: 'rgba(72, 194, 168, 0.09)',
-    fairway: 'rgba(56, 142, 98, 0.27)',
-    fairwayActive: 'rgba(82, 184, 128, 0.50)',
-    green: 'rgba(74, 172, 118, 0.36)',
-    water: '#1a6f72',
-    shore: 'rgba(118, 168, 152, 0.28)',
-  },
-  maple: {
-    bgInner: '#18231d',
-    bgOuter: '#0d1410',
-    contour: 'rgba(222, 164, 68, 0.09)',
-    fairway: 'rgba(76, 142, 64, 0.27)',
-    fairwayActive: 'rgba(104, 184, 86, 0.50)',
-    green: 'rgba(92, 172, 78, 0.36)',
-    water: '#1c5f6b',
-    shore: 'rgba(186, 168, 138, 0.28)',
-  },
-  moab: {
-    bgInner: '#28140e',
-    bgOuter: '#140a07',
-    contour: 'rgba(228, 116, 68, 0.12)',
-    fairway: 'rgba(208, 102, 58, 0.28)',
-    fairwayActive: 'rgba(238, 128, 74, 0.52)',
-    green: 'rgba(224, 118, 68, 0.38)',
-    water: '#18797e',
-    shore: 'rgba(218, 114, 72, 0.36)',
+  mall: {
+    bgInner: '#2a2320', bgOuter: '#151110', contour: 'rgba(240, 200, 160, 0.05)',
+    fairway: 'rgba(236, 214, 170, 0.2)', fairwayActive: 'rgba(250, 222, 150, 0.42)',
+    green: 'rgba(240, 204, 120, 0.3)', water: '#2a7a86', shore: 'rgba(232, 222, 204, 0.4)',
+    ground: '#3a332e', lawn: 'rgba(96, 150, 84, 0.5)', building: 'rgba(96, 84, 78, 0.92)',
+    buildingEdge: 'rgba(246, 226, 200, 0.3)', overhead: 'rgba(220, 200, 176, 0.14)',
+    ob: 'rgba(214, 64, 52, 0.22)', obEdge: 'rgba(236, 96, 80, 0.55)', post: 'rgba(246, 236, 220, 0.5)',
   },
 };
+
+// Draws a course's buildings, walls, water, lawns and out-of-bounds ground
+// onto a map canvas. Shared by the minimap and the course map.
+function solidCorners(sd) {
+  const c = Math.cos(sd.yaw || 0);
+  const sn = Math.sin(sd.yaw || 0);
+  return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => {
+    const lx = u * sd.hw;
+    const lz = v * sd.hd;
+    return [sd.x + lx * c + lz * sn, sd.z - lx * sn + lz * c];
+  });
+}
+
+function drawUrbanFeatures(ctx, mapX, mapZ, scaleX, scaleZ, courseId, pal, detailed = true) {
+  const scale = Math.min(scaleX, scaleZ);
+  const poly = (pts) => {
+    ctx.beginPath();
+    pts.forEach(([x, z], i) => (i ? ctx.lineTo(mapX(x), mapZ(z)) : ctx.moveTo(mapX(x), mapZ(z))));
+    ctx.closePath();
+  };
+  const rect = (x0, x1, z0, z1) => poly([[x0, z0], [x1, z0], [x1, z1], [x0, z1]]);
+
+  ctx.fillStyle = pal.lawn;
+  for (const l of LAWNS) {
+    if (l.course !== courseId) continue;
+    rect(l.x0, l.x1, l.z0, l.z1);
+    ctx.fill();
+  }
+  for (const wb of URBAN_WATER) {
+    if (wb.course !== courseId) continue;
+    ctx.fillStyle = pal.shore;
+    ctx.beginPath();
+    ctx.ellipse(mapX(wb.x), mapZ(wb.z), wb.rx * scaleX + 2, wb.rz * scaleZ + 2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = pal.water;
+    ctx.beginPath();
+    ctx.ellipse(mapX(wb.x), mapZ(wb.z), wb.rx * scaleX, wb.rz * scaleZ, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  for (const o of OB_ZONES) {
+    if (o.course !== courseId) continue;
+    rect(o.x0, o.x1, o.z0, o.z1);
+    ctx.fillStyle = pal.ob;
+    ctx.fill();
+    ctx.strokeStyle = pal.obEdge;
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3, 3]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  // Overhead structures you can fly under: decks, balconies, bridges.
+  ctx.fillStyle = pal.overhead;
+  for (const sd of SOLIDS) {
+    if (sd.course !== courseId || sd.y0 < 1.5 || sd.y0 > 9.5) continue;
+    poly(solidCorners(sd));
+    ctx.fill();
+  }
+  // Everything standing on the ground.
+  ctx.lineWidth = 1;
+  for (const sd of SOLIDS) {
+    if (sd.course !== courseId || sd.y0 >= 1.5) continue;
+    poly(solidCorners(sd));
+    ctx.fillStyle = sd.mat === 'car' ? 'rgba(150, 156, 168, 0.55)' : pal.building;
+    ctx.fill();
+    if (detailed && sd.mat !== 'car') {
+      ctx.strokeStyle = pal.buildingEdge;
+      ctx.stroke();
+    }
+  }
+  ctx.fillStyle = pal.post;
+  for (const pt of POSTS) {
+    if (pt.course !== courseId || pt.r < (detailed ? 0.3 : 0.5)) continue;
+    ctx.beginPath();
+    ctx.arc(mapX(pt.x), mapZ(pt.z), Math.max(detailed ? 1.1 : 0.8, pt.r * scale), 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
 
 function isMapOpen() {
   const el = courseMapEl || document.getElementById('course-map');
@@ -3957,7 +4026,7 @@ function drawOverviewMap(timeSec = performance.now() * 0.001) {
     const bctx = ovBgCanvas.getContext('2d');
     bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const pal = MAP_PALETTES[state.courseId] || MAP_PALETTES.pumpkin;
+    const pal = MAP_PALETTES[state.courseId] || MAP_PALETTES.riverfront;
     const holes = activeHoles();
     const curHole = currentHole();
     const pts = holes.flatMap((hole) => [hole.tee, ...(hole.corner ? [hole.corner] : []), hole.basket]);
@@ -3967,27 +4036,14 @@ function drawOverviewMap(timeSec = performance.now() * 0.001) {
     let minZ = Math.min(...pts.map((p) => p[2]));
     let maxZ = Math.max(...pts.map((p) => p[2]));
 
-    const waterBodies = [
-      { ...LAKE, kind: 'water' },
-      ...GARDEN_PONDS.map((p) => ({ ...p, kind: 'water' })),
-      ...MAPLE_HILL_PONDS.map((p) => ({ ...p, kind: 'water' })),
-      ...getMoabPools().map((p) => ({ ...p, kind: 'water' })),
-      ...SWAMPS.map((p) => ({ ...p, kind: 'swamp' })),
-      ...getRegionWater(state.courseId).map((p) => ({ ...p, kind: p.kind === 'bayou' ? 'swamp' : 'water' })),
-    ].filter(
-      (wb) =>
-        wb &&
-        wb.x >= minX - 36 &&
-        wb.x <= maxX + 36 &&
-        wb.z >= minZ - 36 &&
-        wb.z <= maxZ + 36
-    );
-
-    for (const wb of waterBodies) {
-      minX = Math.min(minX, wb.x - wb.rx * 0.7);
-      maxX = Math.max(maxX, wb.x + wb.rx * 0.7);
-      minZ = Math.min(minZ, wb.z - wb.rz * 0.7);
-      maxZ = Math.max(maxZ, wb.z + wb.rz * 0.7);
+    // Pull in water close to the holes (the fountain, not the whole river).
+    for (const wb of URBAN_WATER) {
+      if (wb.course !== state.courseId) continue;
+      if (wb.x < minX - 36 || wb.x > maxX + 36 || wb.z < minZ - 36 || wb.z > maxZ + 36) continue;
+      minX = Math.min(minX, wb.x - wb.rx);
+      maxX = Math.max(maxX, wb.x + wb.rx);
+      minZ = Math.min(minZ, wb.z - wb.rz);
+      maxZ = Math.max(maxZ, wb.z + wb.rz);
     }
 
     minX -= 16;
@@ -4001,7 +4057,8 @@ function drawOverviewMap(timeSec = performance.now() * 0.001) {
     const s = Math.min((cssW - pad * 2) / spanX, (cssH - pad * 2) / spanZ);
     const offX = (cssW - spanX * s) * 0.5;
     const offZ = (cssH - spanZ * s) * 0.5;
-    const mapX = (x) => offX + (x - minX) * s;
+    // x runs right-to-left so the map matches the 3D view (see drawMinimap).
+    const mapX = (x) => cssW - (offX + (x - minX) * s);
     const mapZ = (z) => cssH - (offZ + (z - minZ) * s);
     ovBgXform = { mapX, mapZ };
 
@@ -4032,61 +4089,8 @@ function drawOverviewMap(timeSec = performance.now() * 0.001) {
       bctx.stroke();
     }
 
-    // Subtle topographic contour rings
-    bctx.strokeStyle = pal.contour;
-    bctx.lineWidth = 1;
-    for (let r = 1; r <= 5; r++) {
-      bctx.beginPath();
-      bctx.ellipse(cssW * 0.48, cssH * 0.52, r * cssW * 0.11, r * cssH * 0.095, 0.24, 0, Math.PI * 2);
-      bctx.stroke();
-    }
-
-    // Optional course structures (Parking lot on Pumpkin, Red Barn on Maple)
-    if (state.courseId === 'pumpkin') {
-      bctx.fillStyle = 'rgba(92, 92, 88, 0.35)';
-      bctx.strokeStyle = 'rgba(220, 214, 198, 0.16)';
-      bctx.lineWidth = 1;
-      const lx = mapX(PARKING.x0);
-      const ly = mapZ(PARKING.z1);
-      const lw = (PARKING.x1 - PARKING.x0) * s;
-      const lh = (PARKING.z1 - PARKING.z0) * s;
-      bctx.fillRect(lx, ly, lw, lh);
-      bctx.strokeRect(lx, ly, lw, lh);
-    } else if (state.courseId === 'maple') {
-      const bx = mapX(-7);
-      const by = mapZ(198);
-      const bw = 14 * s;
-      const bh = 20 * s;
-      bctx.fillStyle = 'rgba(154, 42, 32, 0.72)';
-      bctx.strokeStyle = 'rgba(245, 238, 224, 0.38)';
-      bctx.lineWidth = 1;
-      bctx.fillRect(bx, by, bw, bh);
-      bctx.strokeRect(bx, by, bw, bh);
-    }
-
-    // 2. Water bodies (ponds, lakes, river pools, swamps)
-    for (const wb of waterBodies) {
-      const wx = mapX(wb.x);
-      const wz = mapZ(wb.z);
-      const rx = Math.max(4, wb.rx * s);
-      const rz = Math.max(4, wb.rz * s);
-
-      bctx.fillStyle = pal.shore;
-      bctx.beginPath();
-      bctx.ellipse(wx, wz, rx + 2.5, rz + 2.5, 0, 0, Math.PI * 2);
-      bctx.fill();
-
-      bctx.fillStyle = wb.kind === 'swamp' ? '#204238' : pal.water;
-      bctx.beginPath();
-      bctx.ellipse(wx, wz, rx, rz, 0, 0, Math.PI * 2);
-      bctx.fill();
-
-      bctx.strokeStyle = 'rgba(186, 242, 245, 0.24)';
-      bctx.lineWidth = 1;
-      bctx.beginPath();
-      bctx.ellipse(wx, wz, rx * 0.68, rz * 0.68, 0, 0, Math.PI * 2);
-      bctx.stroke();
-    }
+    // 2. The city: lawns, water, out-of-bounds ground, buildings and walls
+    drawUrbanFeatures(bctx, mapX, mapZ, s, s, state.courseId, pal, true);
 
     // Walking transitions between basket[i] and tee[i+1]
     bctx.save();
@@ -4164,7 +4168,7 @@ function drawOverviewMap(timeSec = performance.now() * 0.001) {
       const yaw = holeYaw(hole);
       bctx.save();
       bctx.translate(tx, tz);
-      bctx.rotate(yaw);
+      bctx.rotate(-yaw);
       const tw = isCurrent ? 6.4 : 5.0;
       const tl = isCurrent ? 10.0 : 8.0;
       bctx.fillStyle = isCurrent ? '#fff6dc' : '#cfc8b8';
@@ -4390,6 +4394,9 @@ function tickHoleTour(dt) {
 
   holeTour.cameraCurve.getPoint(progress, camera.position);
   holeTour.lookCurve.getPoint(Math.min(1, progress + 0.12), camLook);
+  // Stay under the garage deck, the cage roof and the mall ceilings.
+  const tourCeil = ceilingAt(camera.position.x, camera.position.z);
+  if (camera.position.y > tourCeil - 0.4) camera.position.y = tourCeil - 0.4;
   camera.lookAt(camLook);
 
   if (holeTour.t >= total) {
@@ -4746,7 +4753,7 @@ function showMenu(panel) {
   closeStatsModal();
   closeSettingsModal();
   closeLiveScorecard();
-  if (!COURSES[state.courseId]) state.courseId = 'pumpkin';
+  if (!COURSES[state.courseId]) state.courseId = 'riverfront';
   hud.classList.add('hidden');
   scorecard.classList.add('hidden');
   holeCard.classList.add('hidden');
@@ -5099,7 +5106,7 @@ function launchNow() {
 
 function walkToSafe(from) {
   const h = currentHole();
-  const p = from.clone();
+  const p = clearOfSolids(from.clone(), 0.45);
   const dx = h.tee[0] - p.x;
   const dz = h.tee[2] - p.z;
   const len = Math.hypot(dx, dz) || 1;
@@ -5233,23 +5240,23 @@ function finishSettle() {
   shadowNeedsUpdate = true;
 }
 
-function settleLie(reason) {
+function settleLie(reason, label = '') {
   throwState.flying = false;
   throwState.releasing = false;
   if (reason === 'water') {
     state.strokes += 1;
-    const inSwamp = SWAMPS.some((s) => {
-      const dx = (disc.position.x - s.x) / s.rx;
-      const dz = (disc.position.z - s.z) / s.rz;
-      return dx * dx + dz * dz < 1.15;
-    });
-    showToast(inSwamp ? 'SWAMP · +1' : 'WATER · +1', 'bad', 1400);
+    const body = isInWater(disc.position.x, disc.position.z);
+    showToast(body && body.kind === 'fountain' ? 'IN THE FOUNTAIN · +1' : body && body.kind === 'river' ? 'IN THE RIVER · +1' : 'WATER · +1', 'bad', 1400);
     playSplash(disc.position);
     particleFX.splash(disc.position);
     throwState.lie.copy(walkToSafe(throwState.lastDry));
-  } else if (reason === 'ob' || reason === 'path') {
+  } else if (reason === 'ob' || reason === 'roof') {
+    // Out of bounds: off the course, down on a road, or up on a roof or the
+    // upper level. Play on from where it last flew over playable ground.
     state.strokes += 1;
-    showToast(reason === 'path' ? 'PATH OB · +1' : 'OUT OF BOUNDS · +1', 'bad', 1400);
+    const what = label || (reason === 'roof' ? 'ON THE ROOF' : 'OUT OF BOUNDS');
+    showToast(`${what} · +1`, 'bad', 1500, what === 'OUT OF BOUNDS' ? '' : 'Out of bounds');
+    if (reason === 'roof') playThud(disc.position);
     throwState.lie.copy(walkToSafe(throwState.lastDry));
   } else if (reason === 'mando') {
     state.strokes += 1;
@@ -5258,6 +5265,8 @@ function settleLie(reason) {
     throwState.lie.set(m[0] - 2.5, 0, m[2] - 2);
   } else {
     throwState.lie.set(disc.position.x, 0, disc.position.z);
+    // Room to stand: never inside a wall, a kiosk or a parked car.
+    clearOfSolids(throwState.lie, 0.45);
     if (reason === 'ground') {
       const h = currentHole();
       const driveDistM = Math.hypot(
@@ -5507,7 +5516,8 @@ function tickAmbientSounds(t) {
 
   if (t > nextBirdTime) {
     nextBirdTime = t + 5.5 + Math.random() * 6.5;
-    playSongbird();
+    // City sparrows outside; none in the mall.
+    if (!activeCourse().indoor) playSongbird();
   }
 }
 
@@ -5623,6 +5633,77 @@ function playSplash(pos) {
   o.connect(g).connect(sfxDest());
   o.start();
   o.stop(audioCtx.currentTime + 0.42);
+}
+
+// Grit colour knocked off each material.
+const MAT_DUST = {
+  concrete: [0.72, 0.7, 0.66],
+  stone: [0.78, 0.74, 0.66],
+  brick: [0.62, 0.36, 0.28],
+  glass: [0.86, 0.94, 0.98],
+  metal: [0.8, 0.8, 0.82],
+  fence: [0.74, 0.76, 0.78],
+  wood: [0.52, 0.38, 0.24],
+  car: [0.82, 0.82, 0.84],
+};
+
+// What a wall, ceiling or low box sounds like when the disc hits it.
+function playWallHit(pos, mat, speed = 8) {
+  if (!audioCtx) return;
+  const dg = soundDistanceGain(pos) * THREE.MathUtils.clamp(speed / 12, 0.25, 1.1);
+  const t0 = audioCtx.currentTime;
+  if (mat === 'fence') {
+    playCagePing(pos);
+  } else if (mat === 'metal' || mat === 'car') {
+    for (const fr of mat === 'car' ? [190, 410, 760] : [260, 690, 1240]) {
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(fr, t0);
+      g.gain.setValueAtTime(0.05 * dg, t0);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + (mat === 'car' ? 0.22 : 0.38));
+      o.connect(g).connect(sfxDest());
+      o.start(t0);
+      o.stop(t0 + 0.4);
+    }
+  } else if (mat === 'glass') {
+    for (const fr of [1850, 2780]) {
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(fr, t0);
+      g.gain.setValueAtTime(0.035 * dg, t0);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.3);
+      o.connect(g).connect(sfxDest());
+      o.start(t0);
+      o.stop(t0 + 0.32);
+    }
+  }
+  // Every hit has a body: a short knock, darker for stone and concrete.
+  const src = audioCtx.createBufferSource();
+  src.buffer = noiseBuffer();
+  const bp = audioCtx.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.frequency.value = mat === 'glass' ? 2400 : mat === 'wood' ? 900 : mat === 'metal' ? 1500 : 520;
+  bp.Q.value = 1.4;
+  const g = audioCtx.createGain();
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(0.09 * dg, t0 + 0.006);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.14);
+  src.connect(bp).connect(g).connect(sfxDest());
+  src.start(t0);
+  src.stop(t0 + 0.16);
+}
+
+function solidHitEffects(hit, speed) {
+  if (speed < 1.2 && hit.kind !== 'ceiling') return;
+  const mat = hit.solid.mat;
+  playWallHit(throwState.pos, mat, speed);
+  shakeAmt = Math.max(shakeAmt, speed > 10 ? 0.16 : 0.09);
+  const [r, g, b] = MAT_DUST[mat] || MAT_DUST.concrete;
+  const n = hit.kind === 'ceiling' ? { x: 0, z: 0 } : { x: hit.nx, z: hit.nz };
+  particleFX.dustBurst(throwState.pos, n, hit.kind === 'side' ? 9 : 5, r, g, b);
+  if (hit.kind === 'ceiling') showToast('OFF THE CEILING', 'bad', 800);
 }
 
 function playThud(pos) {
@@ -5785,7 +5866,8 @@ function renderCourseSketches() {
     const k = Math.min((W - pad * 2) / spanX, (H - pad * 2) / spanZ);
     const ox = (W - spanX * k) / 2;
     const oy = (H - spanZ * k) / 2;
-    const P = (p) => [(ox + (p[0] - minX) * k).toFixed(1), (oy + (p[2] - minZ) * k).toFixed(1)];
+    // North up, x right-to-left: the same way round as the 3D view and the maps.
+    const P = (p) => [(W - ox - (p[0] - minX) * k).toFixed(1), (H - oy - (p[2] - minZ) * k).toFixed(1)];
     let lines = '';
     let marks = '';
     course.holes.forEach((h) => {
@@ -6668,6 +6750,43 @@ function updateCameraPeekTarget(h) {
   camLookGoal.set(h.basket[0], 0.85 + (h.basketY || 0), h.basket[2]);
 }
 
+// Keeps a camera spot on the open side of walls and under ceilings: walks
+// out from what the camera is looking after (the thrower, the disc) and stops
+// short of the first solid in the way.
+const CAM_WALL_PAD = 0.3;
+function keepCameraClear(ax, ay, az, target) {
+  const ceil = Math.min(ceilingAt(target.x, target.z), ceilingAt(ax, az));
+  if (target.y > ceil - 0.4) target.y = Math.max(0.5, ceil - 0.4);
+  const dx = target.x - ax;
+  const dy = target.y - ay;
+  const dz = target.z - az;
+  const len = Math.hypot(dx, dy, dz);
+  if (len < 0.05) return target;
+  const n = Math.max(1, Math.ceil(len / 0.35));
+  let lx = ax;
+  let ly = ay;
+  let lz = az;
+  for (let i = 1; i <= n; i++) {
+    const t = i / n;
+    const x = ax + dx * t;
+    const y = ay + dy * t;
+    const z = az + dz * t;
+    if (solidAtHeight(x, y, z, CAM_WALL_PAD) || y > ceilingAt(x, z) - 0.3) {
+      if (i === 1) {
+        // Hard against a wall: rise above the anchor instead.
+        target.set(ax, Math.min(ay + 1.4, ceilingAt(ax, az) - 0.4), az);
+      } else {
+        target.set(lx, ly, lz);
+      }
+      return target;
+    }
+    lx = x;
+    ly = y;
+    lz = z;
+  }
+  return target;
+}
+
 function updateCamera(dt) {
   if (holeTour.active) {
     tickHoleTour(dt);
@@ -6768,6 +6887,14 @@ function updateCamera(dt) {
     camTarget.set(tx, 1.52, tz);
     camLookGoal.set(lx, 1.05, lz);
   }
+  // Walls and ceilings: keep the camera on the near side of them.
+  if ((throwState.flying || landing.active) && !throwState.releasing) {
+    keepCameraClear(disc.position.x, Math.max(0.4, disc.position.y), disc.position.z, camTarget);
+  } else if (camPeek.active || camOrbit.active) {
+    keepCameraClear(camLookGoal.x, Math.max(0.6, camLookGoal.y), camLookGoal.z, camTarget);
+  } else {
+    keepCameraClear(thrower.position.x, 1.5, thrower.position.z, camTarget);
+  }
   camera.position.lerp(camTarget, k);
   camLook.lerp(camLookGoal, k);
   if (
@@ -6806,6 +6933,8 @@ let hudWatching = false;
 
 // Optional zero-overhead ?perf live diagnostics overlay (off unless ?perf in URL)
 const PERF_ENABLED = new URLSearchParams(location.search).has('perf');
+// ?debug exposes the live game to the console for play-testing.
+if (new URLSearchParams(location.search).has('debug')) window.__dg = { state, camera, scene, world, renderer };
 let perfOverlayEl = null;
 let perfBootMs = 0;
 let perfLastFlush = 0;
@@ -6898,8 +7027,9 @@ function frame(now) {
 
       const insidePark = inPark(px, pz);
       const inWaterNow = isInWater(px, pz);
-      const onPaveNow = !inWaterNow && isOnPavement(px, pz);
-      if (insidePark && !inWaterNow && !onPaveNow) {
+      const obZoneNow = obZoneAt(px, pz);
+      // The last point over playable ground: an out-of-bounds throw plays on from here.
+      if (insidePark && !inWaterNow && !obZoneNow && !f.roofOut && !solidAt(px, pz, 0.2)) {
         throwState.lastDry.set(px, 0, pz);
       }
 
@@ -6958,27 +7088,36 @@ function frame(now) {
         playCagePing(throwState.pos);
         particleFX.chainSpark(throwState.pos, 8);
         showToast('CAGE BOUNCE', 'bad', 900);
+      } else if (f.roofOut) {
+        settleLie('roof', f.roofOut.label);
+        settled = true;
       } else if (py < 0.25 && inWaterNow) {
         particleFX.splash(throwState.pos);
         settleLie('water');
         settled = true;
-      } else if (py < 0.2 && onPaveNow) {
-        const tdx = px - throwState.savedLie.x;
-        const tdz = pz - throwState.savedLie.z;
-        if (tdx * tdx + tdz * tdz > 100) {
-          settleLie('path');
-          settled = true;
-        }
       } else if (!insidePark) {
         settleLie('ob');
         settled = true;
+      } else if (py < OB_LAND_Y && obZoneNow) {
+        settleLie('ob', obZoneNow.label);
+        settled = true;
       } else {
+        if (f.solidHit) {
+          solidHitEffects(f.solidHit, speed);
+          f.solidHit = null;
+        }
         const tc = treeInteraction(f);
         if (tc) {
           throwState.pos.copy(f.pos);
           throwState.vel.copy(f.vel);
           disc.position.copy(f.pos);
-          if (tc.kind === 'trunk') {
+          if (tc.kind === 'trunk' && tc.c && tc.c.mat) {
+            // A lamp post, column, railing or table rather than a tree.
+            playWallHit(throwState.pos, tc.c.mat, speed);
+            shakeAmt = Math.max(shakeAmt, 0.1);
+            const [dr, dg, db] = MAT_DUST[tc.c.mat] || MAT_DUST.concrete;
+            particleFX.dustBurst(throwState.pos, { x: tc.nx, z: tc.nz }, 6, dr, dg, db);
+          } else if (tc.kind === 'trunk') {
             playThud(throwState.pos);
             shakeAmt = Math.max(shakeAmt, 0.14);
             particleFX.barkBurst(throwState.pos, { x: tc.nx, z: tc.nz }, 9);
@@ -7204,10 +7343,10 @@ canvas.addEventListener('webglcontextrestored', () => {
 });
 
 // --- Tutorial -----------------------------------------------------------------
-// One guided hole (Pumpkin Hills #1: wide, dry, par 4) in calm air. A coach card
+// One guided hole (Queen City Riverfront #1: a wide plaza, par 3) in calm air. A coach card
 // explains each control and moves on once the player has actually used it.
 // Nothing is saved except that the tutorial was finished.
-const TUTORIAL_COURSE = 'pumpkin';
+const TUTORIAL_COURSE = 'riverfront';
 const TUTORIAL_HOLE = 0;
 const coachEl = document.getElementById('coach');
 const coachTitle = document.getElementById('coach-title');
@@ -7223,7 +7362,7 @@ const TUTORIAL_STEPS = {
   intro: {
     dot: 0,
     title: 'Welcome to the tee',
-    body: () => 'This is <b>Oak Meadow</b>, hole 1 at Pumpkin Hills: a par 4, so a good score is 4 throws. The camera is flying down the hole to show you the basket.',
+    body: () => 'This is <b>Ballpark Plaza</b>, hole 1 on the Queen City Riverfront: a par 3, so a good score is 3 throws. The camera is flying down the hole to show you the basket.',
     keys: '<kbd>Enter</kbd> skip the flyover',
   },
   aim: {
@@ -7398,7 +7537,7 @@ function renderCoach() {
   }
   if (t.step === 'done') {
     actions =
-      '<button type="button" class="coach-btn primary" data-coach="play">Play Pumpkin Hills</button>' +
+      '<button type="button" class="coach-btn primary" data-coach="play">Play the Riverfront</button>' +
       '<button type="button" class="coach-btn" data-coach="menu">Main menu</button>' +
       '<button type="button" class="coach-btn" data-coach="replay">Replay</button>';
   }
@@ -7488,7 +7627,7 @@ updateTutorialMenuItem();
 // --- Playtest tools ------------------------------------------------------------
 // Open with the backtick key or the menu's Playtest item. Rounds started here
 // (and any hole you restart, skip or putt-test) never save records or stats.
-// Quick-start links: ?course=brook&hole=3 (add &skip to skip the flyover,
+// Quick-start links: ?course=mall&hole=3 (add &skip to skip the flyover,
 // &playtest to open the panel).
 const playtestEl = document.getElementById('playtest-panel');
 const ptCourse = document.getElementById('pt-course');
@@ -7499,7 +7638,7 @@ function isPlaytestOpen() {
 }
 
 function fillPlaytestHoles(courseId, selectIdx = 0) {
-  const course = COURSES[courseId] || COURSES.pumpkin;
+  const course = COURSES[courseId] || COURSES.riverfront;
   ptHole.innerHTML = course.holes
     .map((h, i) => `<option value="${i}">${h.num}. ${h.name} · par ${h.par} · ${feet(holeDistance(h))} ft</option>`)
     .join('');
@@ -7650,7 +7789,7 @@ platform.syncFromCloud(() => {
   updateMusicUi();
 });
 
-// Quick-start links for playtesting: ?course=brook&hole=3 jumps straight in,
+// Quick-start links for playtesting: ?course=mall&hole=3 jumps straight in,
 // &skip skips the flyover, &playtest opens the playtest panel.
 {
   const qp = new URLSearchParams(location.search);

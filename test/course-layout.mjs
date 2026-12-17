@@ -1,19 +1,28 @@
+// Layout and collision checks for the two urban courses.
 import * as COURSE from '../src/course.js';
+import { createFlight, stepFlight } from '../src/flight.js';
 
 const {
-  PARK,
-  MOAB_POOLS,
-  PUMPKIN_HILLS,
-  GARGOYLE_GARDEN,
-  MAPLE_HILL,
-  MOAB_CANYON,
   COURSES,
   ALL_HOLES,
+  SOLIDS,
+  POSTS,
+  OB_ZONES,
+  URBAN_ZONES,
+  SOLID_BOUNCE,
+  DISC_R,
   holePath,
-  isInWater,
+  inPark,
   isSafeLie,
-  SURFACE_FRICTION,
+  isInWater,
+  obZoneAt,
+  solidAt,
+  solidAtHeight,
+  ceilingAt,
+  clearOfSolids,
+  solidContact,
   getSurfaceType,
+  SURFACE_FRICTION,
   coursePar,
 } = COURSE;
 
@@ -27,263 +36,177 @@ function assert(cond, msg) {
   }
 }
 
-// 1. Contract exports check
-const REQUIRED_EXPORTS = [
-  'PARK',
-  'PARKING',
-  'LAKE',
-  'GARDEN_PONDS',
-  'MAPLE_HILL_PONDS',
-  'MOAB_POOLS',
-  'SWAMPS',
-  'PUMPKIN_HILLS',
-  'GARGOYLE_GARDEN',
-  'MAPLE_HILL',
-  'MOAB_CANYON',
-  'COURSES',
-  'HOLES',
-  'ALL_HOLES',
-  'holePath',
-  'holeDistance',
-  'holeYaw',
-  'holeAimPoint',
-  'isInWater',
-  'isOnPavement',
-  'inPark',
-  'isSafeLie',
-  'SURFACE_FRICTION',
-  'getSurfaceType',
-  'feet',
-  'distToSegment',
-  'COURSE_PAR',
-  'coursePar',
-];
-for (const exp of REQUIRED_EXPORTS) {
+// 1. Exports the game relies on
+for (const exp of [
+  'COURSES', 'HOLES', 'ALL_HOLES', 'SOLIDS', 'POSTS', 'OB_ZONES', 'LAWNS', 'URBAN_ZONES', 'URBAN_WATER',
+  'SOLID_BOUNCE', 'solidContact', 'solidAt', 'solidAtHeight', 'ceilingAt', 'clearOfSolids', 'obZoneAt',
+  'holePath', 'holeDistance', 'holeYaw', 'holeAimPoint', 'isInWater', 'inPark', 'isSafeLie',
+  'SURFACE_FRICTION', 'getSurfaceType', 'feet', 'distToSegment', 'COURSE_PAR', 'coursePar',
+]) {
   assert(exp in COURSE, `export ${exp} exists in src/course.js`);
 }
 
-// 2. Park bounds & surface friction
-assert(
-  PARK.minX === -165 && PARK.maxX === 165 && PARK.minZ === -530 && PARK.maxZ === 860,
-  `PARK bounds expanded to [-165..165, -530..860] (got ${JSON.stringify(PARK)})`
-);
-assert(SURFACE_FRICTION.sandstone === 2.8, `SURFACE_FRICTION.sandstone === 2.8 (got ${SURFACE_FRICTION.sandstone})`);
-assert(SURFACE_FRICTION.sand === 5.6, `SURFACE_FRICTION.sand === 5.6 (got ${SURFACE_FRICTION.sand})`);
-
-// 3. Courses & holes count + metadata
-const courseKeys = Object.keys(COURSES);
-assert(courseKeys.length === 8, `8 courses registered (got ${courseKeys.length}: ${courseKeys.join(', ')})`);
-assert(ALL_HOLES.length === 72, `ALL_HOLES has 72 holes (got ${ALL_HOLES.length})`);
-
-for (const key of ['pumpkin', 'gargoyle', 'maple', 'moab', 'echo', 'milo', 'turtle', 'brook']) {
+// 2. Two urban courses, five holes each
+const keys = Object.keys(COURSES);
+assert(keys.length === 2 && keys.includes('riverfront') && keys.includes('mall'), `riverfront and mall are the only courses (got ${keys.join(', ')})`);
+assert(ALL_HOLES.length === 10, `ALL_HOLES has 10 holes (got ${ALL_HOLES.length})`);
+for (const key of keys) {
   const c = COURSES[key];
-  assert(Boolean(c), `COURSES.${key} exists`);
-  assert(c.holes.length === 9, `${key} has 9 holes (got ${c.holes.length})`);
-  assert(typeof c.location === 'string' && c.location.length > 0, `${key} has location (${c.location})`);
-  assert(typeof c.blurb === 'string' && c.blurb.length > 0, `${key} has blurb`);
-  for (let i = 0; i < 9; i++) {
-    assert(c.holes[i].num === i + 1, `${key} hole ${i + 1} has num=${i + 1}`);
+  assert(c.holes.length === 5, `${key} has 5 holes`);
+  assert(typeof c.location === 'string' && c.location.length > 0, `${key} has a location (${c.location})`);
+  assert(typeof c.blurb === 'string' && c.blurb.length > 0, `${key} has a blurb`);
+  c.holes.forEach((h, i) => assert(h.num === i + 1 && h.course === key, `${key} hole ${i + 1} numbered and tagged`));
+}
+assert(coursePar(COURSES.riverfront) === 17, `Queen City Riverfront par 17 (got ${coursePar(COURSES.riverfront)})`);
+assert(coursePar(COURSES.mall) === 18, `The Mall par 18 (got ${coursePar(COURSES.mall)})`);
+assert(COURSES.mall.indoor === true && COURSES.mall.holes.every((h) => h.indoor), 'the mall and its holes are indoor');
+
+// 3. Every tee, corner and basket is a playable lie inside its course
+for (const h of ALL_HOLES) {
+  for (const [label, p] of [['tee', h.tee], ['corner', h.corner], ['basket', h.basket]]) {
+    if (!p) continue;
+    assert(isSafeLie(p[0], p[2]), `${h.course} H${h.num} ${label} [${p[0]}, ${p[2]}] is a safe lie`);
+    assert(inPark(p[0], p[2]), `${h.course} H${h.num} ${label} is inside the course`);
   }
 }
 
-assert(coursePar(COURSES.pumpkin) === 28, `Pumpkin Hills par === 28 (got ${coursePar(COURSES.pumpkin)})`);
-assert(coursePar(COURSES.gargoyle) === 28, `Gargoyle's Garden par === 28 (got ${coursePar(COURSES.gargoyle)})`);
-assert(coursePar(COURSES.maple) === 30, `Maple Hill par === 30 (got ${coursePar(COURSES.maple)})`);
-assert(coursePar(COURSES.moab) === 29, `Base Camp Moab par === 29 (got ${coursePar(COURSES.moab)})`);
-
-assert(coursePar(COURSES.echo) === 29, `Echo Valley par === 29 (got ${coursePar(COURSES.echo)})`);
-assert(coursePar(COURSES.milo) === 30, `Milo McIver par === 30 (got ${coursePar(COURSES.milo)})`);
-assert(coursePar(COURSES.turtle) === 29, `Turtle Bayou par === 29 (got ${coursePar(COURSES.turtle)})`);
-assert(coursePar(COURSES.brook) === 28, `Brooktrails par === 28 (got ${coursePar(COURSES.brook)})`);
-
-// Regional courses: every point inside its own out-of-bounds zone with room to miss,
-// no fairway overlaps another hole's, and the water carries are deliberate.
-const { PARK_ZONES, REGION_WATER, inPark } = COURSE;
-for (const key of ['echo', 'milo', 'turtle', 'brook']) {
-  const zone = PARK_ZONES.find((z) => z.course === key);
-  assert(Boolean(zone), `${key} has an out-of-bounds zone`);
-  for (const h of COURSES[key].holes) {
-    assert(h.course === key && h.region === true, `${key} H${h.num} tagged with its course`);
-    for (const pt of holePath(h)) {
-      assert(
-        pt[0] > zone.minX + 15 && pt[0] < zone.maxX - 15 && pt[2] > zone.minZ + 15 && pt[2] < zone.maxZ - 15,
-        `${key} H${h.num} point [${pt[0]}, ${pt[2]}] at least 15m inside its zone`
-      );
-    }
-  }
-  assert(inPark(zone.minX + 5, zone.minZ + 5) && !inPark(zone.minX - 5, zone.minZ + 5), `${key} zone edge is out of bounds`);
-  assert(REGION_WATER.some((w) => w.course === key), `${key} has water`);
-}
-const carryCount = (holes) => holes.filter((h) => {
+// 4. Hole lengths and a clear line at head height along every leg
+for (const h of ALL_HOLES) {
   const pts = holePath(h);
+  let len = 0;
+  let blocked = null;
   for (let i = 0; i < pts.length - 1; i++) {
-    for (let s = 0; s <= 100; s++) {
-      const t = s / 100;
-      if (isInWater(pts[i][0] + (pts[i + 1][0] - pts[i][0]) * t, pts[i][2] + (pts[i + 1][2] - pts[i][2]) * t)) return true;
+    const [ax, , az] = pts[i];
+    const [bx, , bz] = pts[i + 1];
+    const L = Math.hypot(bx - ax, bz - az);
+    len += L;
+    for (let d = 0; d <= L && !blocked; d += 0.5) {
+      const x = ax + ((bx - ax) * d) / L;
+      const z = az + ((bz - az) * d) / L;
+      const s = solidAtHeight(x, 1.3, z, 0);
+      if (s) blocked = `${s.look} at (${x.toFixed(1)}, ${z.toFixed(1)})`;
     }
   }
-  return false;
-}).length;
-assert(carryCount(COURSES.echo.holes) === 2, `Echo Valley crosses the creek on 2 holes (got ${carryCount(COURSES.echo.holes)})`);
-assert(carryCount(COURSES.turtle.holes) === 3, `Turtle Bayou has 3 water carries (got ${carryCount(COURSES.turtle.holes)})`);
-assert(carryCount(COURSES.brook.holes) === 0, `Brooktrails stays dry (got ${carryCount(COURSES.brook.holes)})`);
-
-// 4. Water hazards include MOAB_POOLS
-assert(MOAB_POOLS.length === 2, `MOAB_POOLS has 2 pools (got ${MOAB_POOLS.length})`);
-for (const p of MOAB_POOLS) {
-  assert(isInWater(p.x, p.z), `center of Moab pool (${p.x}, ${p.z}) is in water`);
-  assert(!isInWater(p.x + p.rx + 1, p.z), `outside Moab pool (${p.x + p.rx + 1}, ${p.z}) is dry`);
+  const [lo, hi] = h.par === 3 ? [30, 160] : h.par === 4 ? [80, 220] : [150, 320];
+  assert(len >= lo && len <= hi, `${h.course} H${h.num} par ${h.par} length ${len.toFixed(1)} m in [${lo}, ${hi}]`);
+  assert(!blocked, `${h.course} H${h.num} line is clear at head height${blocked ? ` (blocked by ${blocked})` : ''}`);
 }
 
-// 5. Safe lies for every tee, corner, and basket across all 36 holes
-for (const [key, course] of Object.entries(COURSES)) {
-  for (const h of course.holes) {
-    assert(isSafeLie(h.tee[0], h.tee[2]), `${key} H${h.num} tee [${h.tee[0]}, ${h.tee[2]}] isSafeLie`);
-    if (h.corner) {
-      assert(isSafeLie(h.corner[0], h.corner[2]), `${key} H${h.num} corner [${h.corner[0]}, ${h.corner[2]}] isSafeLie`);
-    }
-    assert(isSafeLie(h.basket[0], h.basket[2]), `${key} H${h.num} basket [${h.basket[0]}, ${h.basket[2]}] isSafeLie`);
+// 5. Surfaces: polished tile slides furthest, lawn grabs
+assert(SURFACE_FRICTION.tile < SURFACE_FRICTION.concrete && SURFACE_FRICTION.concrete < SURFACE_FRICTION.lawn, 'tile < concrete < lawn friction');
+assert(getSurfaceType(1100, 0) === 'tile', 'mall hall floor is tile');
+assert(getSurfaceType(144, 60) === 'concrete', 'ballpark plaza is concrete');
+assert(getSurfaceType(-120, 30) === 'lawn', 'riverfront park is lawn');
+assert(isInWater(0, -300), 'the river is water');
+assert(isInWater(1013, -12), 'the mall fountain is water');
+assert(obZoneAt(90, 6) && obZoneAt(90, 6).label === 'ON THE ROAD', 'the road beside the cage is out of bounds');
+
+// 6. Walls, benches and trash cans exist on both courses
+const rfBenches = SOLIDS.filter((s) => s.course === 'riverfront' && s.look === 'parkBench');
+const mallBenches = SOLIDS.filter((s) => s.course === 'mall' && s.look === 'bench');
+const rfTrash = POSTS.filter((p) => p.course === 'riverfront' && p.look === 'trash');
+const mallTrash = POSTS.filter((p) => p.course === 'mall' && p.look === 'trash');
+assert(rfBenches.length >= 12 && mallBenches.length >= 8, `benches on both courses (${rfBenches.length} / ${mallBenches.length})`);
+assert(rfTrash.length >= 12 && mallTrash.length >= 8, `trash cans on both courses (${rfTrash.length} / ${mallTrash.length})`);
+assert([...rfTrash, ...mallTrash].every((p) => SOLID_BOUNCE[p.mat]), 'every trash can has a bounce material');
+assert(SOLIDS.every((s) => SOLID_BOUNCE[s.mat]), 'every solid has a bounce material');
+assert(SOLID_BOUNCE.metal[0] > SOLID_BOUNCE.wood[0] && SOLID_BOUNCE.wood[0] > SOLID_BOUNCE.fence[0], 'metal is livelier than wood, wood than a chain-link fence');
+
+// 7. A disc thrown at a wall bounces back off it and never passes through
+function throwAt(opts, steps = 4000) {
+  const f = createFlight({ dist: 60, ...opts });
+  const prev = { x: 0, y: 0, z: 0 };
+  const hits = [];
+  for (let i = 0; i < steps; i++) {
+    prev.x = f.pos.x;
+    prev.y = f.pos.y;
+    prev.z = f.pos.z;
+    const r = stepFlight(f, 1 / 120);
+    const hit = solidContact(prev, f.pos, f.vel);
+    if (hit) hits.push({ ...hit, vel: { ...f.vel }, pos: { ...f.pos } });
+    if (hit && hit.kind === 'roof') break;
+    if (r === 'stop') break;
   }
+  return { f, hits };
 }
 
-// 6. Pairwise basket separation: >= 50m on all courses, >= 55m on Moab
-for (const [key, course] of Object.entries(COURSES)) {
-  const minRequired = key === 'moab' ? 55 : 50;
-  let minSep = Infinity;
-  let minPair = '';
-  const hs = course.holes;
-  for (let i = 0; i < hs.length; i++) {
-    for (let j = i + 1; j < hs.length; j++) {
-      const d = Math.hypot(hs[i].basket[0] - hs[j].basket[0], hs[i].basket[2] - hs[j].basket[2]);
-      if (d < minSep) {
-        minSep = d;
-        minPair = `H${hs[i].num}-H${hs[j].num}`;
-      }
-    }
-  }
-  assert(
-    minSep >= minRequired,
-    `${key} pairwise basket separation >= ${minRequired}m (min ${minSep.toFixed(2)}m on ${minPair})`
-  );
+{
+  // The west anchor store of the mall: a glass wall at x 869..870.
+  const { f, hits } = throwAt({ x: 890, y: 1.4, z: 0, yaw: -Math.PI / 2, power: 70, loftDeg: 4 });
+  const side = hits.find((h) => h.kind === 'side');
+  assert(Boolean(side), 'a flat throw into the mall end wall hits it');
+  assert(side && side.nx > 0.9, 'the wall pushes the disc back east');
+  assert(side && side.vel.x > 0, 'the disc comes back off the wall');
+  assert(f.pos.x >= 870 + DISC_R - 1e-6, `the disc stays on the mall side of the wall (x ${f.pos.x.toFixed(2)})`);
 }
 
-// 7. Moab bounds, shot variety, walks, landmarks, and water-carry geometry
-const par3Count = MOAB_CANYON.filter((h) => h.par === 3).length;
-const par4Count = MOAB_CANYON.filter((h) => h.par === 4).length;
-assert(par3Count === 7 && par4Count === 2, `Moab has 7 Par-3s and 2 Par-4s (got ${par3Count} / ${par4Count})`);
-
-for (const h of MOAB_CANYON) {
-  assert(h.theme === 'moab', `Moab H${h.num} has theme='moab'`);
-  assert(h.fairway >= 5.8 && h.fairway <= 15, `Moab H${h.num} fairway ${h.fairway} in [5.8, 15]`);
-  assert(typeof h.blurb === 'string' && h.blurb.length > 10, `Moab H${h.num} has evocative blurb`);
-  for (const pt of holePath(h)) {
-    assert(
-      pt[0] >= -128 && pt[0] <= 128 && pt[2] >= 505 && pt[2] <= 810,
-      `Moab H${h.num} point [${pt[0]}, ${pt[2]}] within x:[-128,128], z:[505,810]`
-    );
-  }
+{
+  // Same speed into concrete and into the cage's chain-link: the fence soaks it up.
+  const speedAfter = (s) => {
+    const prev = { x: s.x, y: 1.5, z: s.z - s.hd - 0.4 };
+    const pos = { x: s.x, y: 1.5, z: s.z - s.hd + 0.01 };
+    const vel = { x: 0, y: 0, z: 20 };
+    solidContact(prev, pos, vel);
+    return -vel.z;
+  };
+  const glassWall = SOLIDS.find((s) => s.course === 'mall' && s.mat === 'glass' && s.hw > 5 && s.y0 === 0);
+  const fence = SOLIDS.find((s) => s.course === 'riverfront' && s.mat === 'fence' && s.y0 === 0);
+  const off = speedAfter(glassWall);
+  const offFence = speedAfter(fence);
+  assert(off > 0 && Math.abs(off - 20 * SOLID_BOUNCE.glass[0]) < 0.01, `glass returns ${(SOLID_BOUNCE.glass[0] * 100).toFixed(0)}% of the head-on speed (got ${off.toFixed(2)})`);
+  assert(offFence > 0 && offFence < off, `the chain-link fence returns less than glass (${offFence.toFixed(2)} < ${off.toFixed(2)})`);
 }
 
-// Walks between holes: far enough that the next tee is clear of players
-// putting out (about 80-150 ft), close enough that the round still flows.
-for (const [key, c] of Object.entries(COURSES)) {
-  for (let i = 0; i < c.holes.length - 1; i++) {
-    const walk = Math.hypot(
-      c.holes[i + 1].tee[0] - c.holes[i].basket[0],
-      c.holes[i + 1].tee[2] - c.holes[i].basket[2]
-    );
-    assert(
-      walk >= 24 && walk <= 45,
-      `${key} walk H${i + 1}->H${i + 2} within 24m-45m (got ${walk.toFixed(2)}m)`
-    );
-  }
+{
+  // A low throw into a riverwalk bench bounces off its side.
+  const b = rfBenches.find((s) => s.hw > s.hd);
+  const { f, hits } = throwAt({ x: b.x, y: 0.5, z: b.z + 6, yaw: Math.PI, power: 40, loftDeg: 0 }, 600);
+  const side = hits.find((h) => h.kind === 'side' && h.solid === b);
+  assert(Boolean(side), 'a low throw hits the bench');
+  assert(side && side.vel.z > 0, 'the disc comes back off the bench');
+  assert(!solidAt(f.pos.x, f.pos.z, 0) || f.pos.y > b.y1, 'the disc does not end up inside the bench');
 }
 
-const sandstoneHoles = MOAB_CANYON.filter((h) => h.surface === 'sandstone');
-const sandHoles = MOAB_CANYON.filter((h) => h.surface === 'sand');
-const doglegHoles = MOAB_CANYON.filter((h) => Array.isArray(h.corner));
-assert(sandstoneHoles.length >= 4, `Moab has >= 4 sandstone holes (got ${sandstoneHoles.length})`);
-assert(sandHoles.length >= 1 && sandHoles.length <= 2, `Moab has 1-2 sand holes (got ${sandHoles.length})`);
-assert(doglegHoles.length === 2, `Moab has 2 dogleg holes with corner (got ${doglegHoles.length})`);
-
-const archHoles = MOAB_CANYON.filter((h) => h.landmark === 'arch');
-const pedestalHoles = MOAB_CANYON.filter((h) => h.landmark === 'pedestal');
-assert(
-  archHoles.length === 1 && (archHoles[0].basketY ?? 0) === 0,
-  `Moab has exactly 1 'arch' landmark at ground level (got ${archHoles.length})`
-);
-assert(
-  pedestalHoles.length === 1 && (pedestalHoles[0].basketY || 0) === 0,
-  `Moab has exactly 1 'pedestal' landmark at ground level (got ${pedestalHoles.length})`
-);
-assert(
-  MOAB_CANYON[8].num === 9 && MOAB_CANYON[8].landmark === 'butte',
-  `Moab Hole 9 has landmark === 'butte' (got ${MOAB_CANYON[8].landmark})`
-);
-
-// Verify ALL 36 baskets sit on the ground (y = 0) and hole lengths are reasonable
-for (const [key, course] of Object.entries(COURSES)) {
-  for (const h of course.holes) {
-    assert(
-      (h.basketY || 0) === 0 && h.basket[1] === 0,
-      `${key} H${h.num} basket is on the ground (basketY=${h.basketY || 0}, basket[1]=${h.basket[1]})`
-    );
-    const pts = holePath(h);
-    let pathLen = 0;
-    for (let i = 0; i < pts.length - 1; i++) {
-      const seg = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][2] - pts[i][2]);
-      assert(seg >= 20 && seg <= 160, `${key} H${h.num} segment ${i + 1} length sane (${seg.toFixed(1)}m)`);
-      pathLen += seg;
-    }
-    const straight = COURSE.holeDistance(h);
-    assert(straight > 0 && pathLen >= straight - 1e-6, `${key} H${h.num} pathLen >= holeDistance`);
-    if (h.par === 3) {
-      assert(pathLen >= 30 && pathLen <= 130, `${key} H${h.num} (Par 3) length in [30m, 130m] (got ${pathLen.toFixed(1)}m)`);
-    } else if (h.par === 4) {
-      assert(pathLen >= 85 && pathLen <= 180, `${key} H${h.num} (Par 4) length in [85m, 180m] (got ${pathLen.toFixed(1)}m)`);
-    }
-  }
+{
+  // Landing on a bench seat: it slides off rather than staying up there.
+  const b = mallBenches[0];
+  const prev = { x: b.x, y: b.y1 + 0.2, z: b.z };
+  const pos = { x: b.x + 0.1, y: b.y1 - 0.01, z: b.z };
+  const vel = { x: 2, y: -3, z: 0 };
+  const hit = solidContact(prev, pos, vel);
+  assert(hit && hit.kind === 'slide', 'a disc dropping onto a mall bench slides off it');
 }
 
-// Verify getSurfaceType returns sandstone & sand on fairway midpoints
-const ssMidX = (sandstoneHoles[0].tee[0] + sandstoneHoles[0].basket[0]) * 0.5;
-const ssMidZ = (sandstoneHoles[0].tee[2] + sandstoneHoles[0].basket[2]) * 0.5;
-assert(
-  getSurfaceType(ssMidX, ssMidZ, sandstoneHoles[0]) === 'sandstone',
-  `getSurfaceType on sandstone fairway returns 'sandstone'`
-);
-const sandMidX = (sandHoles[0].tee[0] + (sandHoles[0].corner ? sandHoles[0].corner[0] : sandHoles[0].basket[0])) * 0.5;
-const sandMidZ = (sandHoles[0].tee[2] + (sandHoles[0].corner ? sandHoles[0].corner[2] : sandHoles[0].basket[2])) * 0.5;
-assert(
-  getSurfaceType(sandMidX, sandMidZ, sandHoles[0]) === 'sand',
-  `getSurfaceType on sand fairway returns 'sand'`
-);
-
-// Verify water carry count >= 1 and non-water-carry holes stay dry along centerline
-let waterCarryHoles = 0;
-for (const h of MOAB_CANYON) {
-  const pts = holePath(h);
-  let crossesWater = false;
-  for (let i = 0; i < pts.length - 1; i++) {
-    for (let s = 0; s <= 200; s++) {
-      const t = s / 200;
-      const x = pts[i][0] + (pts[i + 1][0] - pts[i][0]) * t;
-      const z = pts[i][2] + (pts[i + 1][2] - pts[i][2]) * t;
-      if (isInWater(x, z)) {
-        crossesWater = true;
-        break;
-      }
-    }
-  }
-  if (crossesWater) waterCarryHoles += 1;
+{
+  // Up into the garage ceiling: it knocks the disc back down.
+  const { f, hits } = throwAt({ x: -362, y: 1.4, z: 20, yaw: 0, power: 60, loftDeg: 30 });
+  const ceil = hits.find((h) => h.kind === 'ceiling');
+  assert(Boolean(ceil), 'a lofted throw in the garage hits the ceiling');
+  assert(f.pos.y < ceilingAt(-362, 20), 'the disc stays under the garage ceiling');
 }
-assert(
-  waterCarryHoles >= 1 && waterCarryHoles <= 2,
-  `Moab has signature water-carry hole(s) without stray pool crossings (count=${waterCarryHoles})`
-);
+
+{
+  // Landing on top of the ballpark is out, with its label.
+  const prev = { x: 75, y: 22, z: 60 };
+  const pos = { x: 75, y: 20.9, z: 60 };
+  const vel = { x: 0, y: -4, z: 0 };
+  const hit = solidContact(prev, pos, vel);
+  assert(hit && hit.kind === 'roof' && hit.solid.label === 'IN THE BALLPARK', 'landing on the ballpark is out (IN THE BALLPARK)');
+}
+
+// 8. Lies pushed out of walls land outside them
+{
+  const p = { x: 869.6, z: 0 };
+  clearOfSolids(p, 0.45);
+  assert(!solidAt(p.x, p.z, 0.4) && p.x > 870, `a lie inside the end wall is moved clear (x ${p.x.toFixed(2)})`);
+}
+
+// 9. OB zones and zones are well formed
+assert(OB_ZONES.every((o) => o.x1 > o.x0 && o.z1 > o.z0 && typeof o.label === 'string'), 'OB zones are well formed and labelled');
+assert(URBAN_ZONES.length === 2, 'one play zone per course');
 
 if (failed) {
-  console.error(`${failed} course layout assertion(s) failed`);
+  console.error(`\n${failed} course-layout assertion(s) failed`);
   process.exit(1);
 }
-console.log('all course layout assertions passed');
+console.log('\nall course-layout assertions passed');

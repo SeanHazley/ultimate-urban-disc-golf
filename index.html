@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Disc Golf</title>
+  <title>Ultimate Urban Disc Golf</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23ff6b2c'/%3E%3Ccircle cx='32' cy='32' r='19' fill='none' stroke='%23f3ead6' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='6' fill='%2317231b'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="./styles.css?v=20261216-panel" />
   <link rel="stylesheet" href="./fonts/fonts.css" />
@@ -22,7 +22,7 @@
   }
   </script>
 </head>
-<body data-course="pumpkin">
+<body data-course="riverfront">
   <canvas id="view"></canvas>
 
   <div id="vignette"></div>
@@ -249,7 +249,7 @@
   <div id="course-map" class="hidden">
     <div class="map-panel paper">
       <p class="eyebrow">Trail Map</p>
-      <h2 id="map-course-title">Pumpkin Hills · 9 holes</h2>
+      <h2 id="map-course-title">Queen City Riverfront · 5 holes</h2>
       <div class="overview-frame">
         <canvas id="overview-map" width="520" height="390"></canvas>
       </div>
@@ -348,13 +348,14 @@
 
     <div class="title-inner">
       <div id="menu-main" class="menu-panel">
-        <div class="wordmark" aria-label="Disc Golf">
+        <div class="wordmark" aria-label="Ultimate Urban Disc Golf">
           <svg class="wordmark-arc" viewBox="0 0 420 150" aria-hidden="true">
             <path class="arc-path" d="M8 140 C 90 10, 260 -10, 380 70" />
             <ellipse class="arc-disc" cx="388" cy="76" rx="18" ry="6" transform="rotate(28 388 76)" />
           </svg>
-          <span class="wm-line">Disc</span>
-          <span class="wm-line wm-outline">Golf</span>
+          <span class="wm-line wm-kicker">Ultimate</span>
+          <span class="wm-line">Urban</span>
+          <span class="wm-line wm-outline">Disc Golf</span>
         </div>
 
         <nav class="trail-menu" aria-label="Main menu">
@@ -364,7 +365,7 @@
           </button>
           <button id="start-game-btn" type="button" class="trail-item trail-primary">
             <span class="ti-num">01</span>
-            <span class="ti-copy"><span class="ti-label">Play</span><span class="ti-sub" id="play-sub">Eight courses · 72 holes</span></span>
+            <span class="ti-copy"><span class="ti-label">Play</span><span class="ti-sub" id="play-sub">Two urban courses · 10 holes</span></span>
           </button>
           <button id="tutorial-btn" type="button" class="trail-item">
             <span class="ti-num">02</span>
@@ -396,77 +397,23 @@
           <h2>Where are you throwing?</h2>
         </div>
         <div class="course-choices">
-          <button type="button" class="course-pick" data-course="pumpkin">
-            <span class="course-sketch" data-sketch-for="pumpkin" aria-hidden="true"></span>
-            <span class="course-biome">Subtropical Oaks</span>
-            <span class="hn">Pumpkin Hills</span>
-            <span class="hm">Florida · 9 holes · par 28</span>
-            <span class="hc-desc">Live-oak meadows, Spanish moss tunnels, and cypress swamps</span>
-            <span class="course-progress" data-progress-for="pumpkin"></span>
-            <span class="course-foot"><span class="course-stars" data-stars-for="pumpkin" aria-label="Round stars"></span><span class="course-best" data-best-for="pumpkin"></span></span>
+          <button type="button" class="course-pick" data-course="riverfront">
+            <span class="course-sketch" data-sketch-for="riverfront" aria-hidden="true"></span>
+            <span class="course-biome">Downtown Riverfront</span>
+            <span class="hn">Queen City Riverfront</span>
+            <span class="hm">Cincinnati, Ohio · 5 holes · par 17</span>
+            <span class="hc-desc">Ballpark plaza, a caged walkway, the river steps and a parking garage</span>
+            <span class="course-progress" data-progress-for="riverfront"></span>
+            <span class="course-foot"><span class="course-stars" data-stars-for="riverfront" aria-label="Round stars"></span><span class="course-best" data-best-for="riverfront"></span></span>
           </button>
-          <button type="button" class="course-pick" data-course="gargoyle">
-            <span class="course-sketch" data-sketch-for="gargoyle" aria-hidden="true"></span>
-            <span class="course-biome">Volcanic Jungle</span>
-            <span class="hn">Gargoyle's Garden</span>
-            <span class="hm">Hawaiʻi · 9 holes · par 28</span>
-            <span class="hc-desc">Volcanic basalt, giant tree ferns, and rainforest gaps</span>
-            <span class="course-progress" data-progress-for="gargoyle"></span>
-            <span class="course-foot"><span class="course-stars" data-stars-for="gargoyle" aria-label="Round stars"></span><span class="course-best" data-best-for="gargoyle"></span></span>
-          </button>
-          <button type="button" class="course-pick" data-course="maple">
-            <span class="course-sketch" data-sketch-for="maple" aria-hidden="true"></span>
-            <span class="course-biome">Autumn Hardwoods</span>
-            <span class="hn">Maple Hill</span>
-            <span class="hm">Leicester, MA · 9 holes · par 30</span>
-            <span class="hc-desc">Sugar maples, fieldstone walls, and Sapphire Pond</span>
-            <span class="course-progress" data-progress-for="maple"></span>
-            <span class="course-foot"><span class="course-stars" data-stars-for="maple" aria-label="Round stars"></span><span class="course-best" data-best-for="maple"></span></span>
-          </button>
-          <button type="button" class="course-pick" data-course="moab">
-            <span class="course-sketch" data-sketch-for="moab" aria-hidden="true"></span>
-            <span class="course-biome">Red Rock Canyon</span>
-            <span class="hn">Base Camp Moab</span>
-            <span class="hm">Moab, Utah · 9 holes · par 29</span>
-            <span class="hc-desc">Sculpted red-rock canyons, natural arches, and desert river carries</span>
-            <span class="course-progress" data-progress-for="moab"></span>
-            <span class="course-foot"><span class="course-stars" data-stars-for="moab" aria-label="Round stars"></span><span class="course-best" data-best-for="moab"></span></span>
-          </button>
-          <button type="button" class="course-pick" data-course="echo">
-            <span class="course-sketch" data-sketch-for="echo" aria-hidden="true"></span>
-            <span class="course-biome">Creek Valley</span>
-            <span class="hn">Echo Valley</span>
-            <span class="hm">Creek valley · 9 holes · par 29</span>
-            <span class="hc-desc">Hardwood valley floor, limestone bluffs, and two creek carries</span>
-            <span class="course-progress" data-progress-for="echo"></span>
-            <span class="course-foot"><span class="course-stars" data-stars-for="echo" aria-label="Round stars"></span><span class="course-best" data-best-for="echo"></span></span>
-          </button>
-          <button type="button" class="course-pick" data-course="milo">
-            <span class="course-sketch" data-sketch-for="milo" aria-hidden="true"></span>
-            <span class="course-biome">Fir Meadows</span>
-            <span class="hn">Milo McIver</span>
-            <span class="hm">Estacada, Oregon · 9 holes · par 30</span>
-            <span class="hc-desc">Towering Douglas firs, huge meadows, and the river on your right</span>
-            <span class="course-progress" data-progress-for="milo"></span>
-            <span class="course-foot"><span class="course-stars" data-stars-for="milo" aria-label="Round stars"></span><span class="course-best" data-best-for="milo"></span></span>
-          </button>
-          <button type="button" class="course-pick" data-course="turtle">
-            <span class="course-sketch" data-sketch-for="turtle" aria-hidden="true"></span>
-            <span class="course-biome">Cypress Bayou</span>
-            <span class="hn">Turtle Bayou</span>
-            <span class="hm">Bayou country · 9 holes · par 29</span>
-            <span class="hc-desc">Mossy cypress, black-water carries, and soft mudflats</span>
-            <span class="course-progress" data-progress-for="turtle"></span>
-            <span class="course-foot"><span class="course-stars" data-stars-for="turtle" aria-label="Round stars"></span><span class="course-best" data-best-for="turtle"></span></span>
-          </button>
-          <button type="button" class="course-pick" data-course="brook">
-            <span class="course-sketch" data-sketch-for="brook" aria-hidden="true"></span>
-            <span class="course-biome">Old-Growth Redwoods</span>
-            <span class="hn">Brooktrails</span>
-            <span class="hm">Willits, California · 9 holes · par 28</span>
-            <span class="hc-desc">Tight technical lines through giant redwoods</span>
-            <span class="course-progress" data-progress-for="brook"></span>
-            <span class="course-foot"><span class="course-stars" data-stars-for="brook" aria-label="Round stars"></span><span class="course-best" data-best-for="brook"></span></span>
+          <button type="button" class="course-pick" data-course="mall">
+            <span class="course-sketch" data-sketch-for="mall" aria-hidden="true"></span>
+            <span class="course-biome">Two-Story Mall</span>
+            <span class="hn">The Mall</span>
+            <span class="hm">Florence, Kentucky · 5 holes · par 18</span>
+            <span class="hc-desc">Escalators, skybridges, balconies and the food court, after hours</span>
+            <span class="course-progress" data-progress-for="mall"></span>
+            <span class="course-foot"><span class="course-stars" data-stars-for="mall" aria-label="Round stars"></span><span class="course-best" data-best-for="mall"></span></span>
           </button>
         </div>
       </div>
@@ -475,8 +422,8 @@
         <div class="menu-head">
           <button id="back-course-btn" type="button" class="back-btn">← Courses</button>
           <p class="eyebrow">Tee time</p>
-          <h2 id="selected-course-name">Pumpkin Hills</h2>
-          <p class="menu-sub" id="selected-course-meta">Florida · 9 holes · par 28</p>
+          <h2 id="selected-course-name">Queen City Riverfront</h2>
+          <p class="menu-sub" id="selected-course-meta">Cincinnati, Ohio · 5 holes · par 17</p>
           <div id="course-record" class="course-record"></div>
         </div>
         <div class="round-setup">
@@ -511,7 +458,7 @@
       <div class="card-top">
         <div>
           <p class="eyebrow">Round complete</p>
-          <h2 id="score-course-name">Disc Golf</h2>
+          <h2 id="score-course-name">Ultimate Urban Disc Golf</h2>
         </div>
         <div class="card-result">
           <p class="final" id="final-line">Even par</p>

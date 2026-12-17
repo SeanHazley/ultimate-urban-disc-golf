@@ -120,7 +120,7 @@ const server = http.createServer((req, res) => {
 
 server.on('error', (err) => {
   if (err && err.code === 'EADDRINUSE') {
-    console.log(`Disc Golf server is already running at ${url}`);
+    console.log(`Ultimate Urban Disc Golf server is already running at ${url}`);
     if (shouldOpen) openBrowser(openUrl);
     process.exit(0);
   }
@@ -129,6 +129,6 @@ server.on('error', (err) => {
 });
 
 server.listen(port, '127.0.0.1', () => {
-  console.log(`Disc Golf  ${url}`);
+  console.log(`Ultimate Urban Disc Golf  ${url}`);
   if (shouldOpen) openBrowser(openUrl);
 });

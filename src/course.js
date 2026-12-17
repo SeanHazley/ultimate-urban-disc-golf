@@ -1,513 +1,604 @@
-/** 9-hole layout. Yellow dots mark tee (start) and basket (stop). */
+/**
+ * Ultimate Urban Disc Golf — course layouts.
+ *
+ * Two five-hole urban courses: a downtown riverfront and a two-story mall.
+ * Everything that plays (walls, ceilings, balconies, roofs, posts, water and
+ * out-of-bounds ground) is plain data here, so the flight physics, the aim
+ * guide, the scenery and the maps all read the same layout.
+ *
+ * World axes: x and z are metres on the ground, y is up. Yellow dots on the
+ * maps mark tee (start) and basket (stop).
+ */
 
 // Basket size relative to a regulation target. The 3D model (world.js) and the
 // catch zones (game.js) both scale by this, so what you see is what catches.
 export const BASKET_SCALE = 1.15;
 
-export const PARK = { minX: -165, maxX: 165, minZ: -530, maxZ: 860 };
-
-/** Central lot from the aerial — holes wrap around it. */
-export const PARKING = { x0: 4, x1: 54, z0: -20, z1: 38 };
-
-export const LAKE = { x: 138, z: -10, rx: 16, rz: 14 };
-
-/** Small garden ponds on the tropical course. */
-export const GARDEN_PONDS = [
-  { x: 9, z: -257, rx: 14, rz: 5.5 },
-  { x: 70, z: -307, rx: 8, rz: 13 },
+// ---------------------------------------------------------------------------
+// Course regions: leaving one is out of bounds the moment the disc crosses it.
+// ---------------------------------------------------------------------------
+export const URBAN_ZONES = [
+  { course: 'riverfront', minX: -432, maxX: 262, minZ: -150, maxZ: 205, ground: 'concrete' },
+  { course: 'mall', minX: 864, maxX: 1256, minZ: -106, maxZ: 118, ground: 'tile' },
 ];
 
-/** Ponds on the Maple Hill course: the signature Sapphire Pond and Barn Pond Inlet. */
-export const MAPLE_HILL_PONDS = [
-  { x: 42, z: 336, rx: 24, rz: 17 }, // Sapphire Pond (water carry on hole 4)
-  { x: 48, z: 176, rx: 16, rz: 13 }, // Barn Pond Inlet (borders holes 8 & 9)
-];
+// ---------------------------------------------------------------------------
+// Water. The river's north bank is the edge of a very wide ellipse, so it
+// bends gently along the promenade; the mall has a fountain in center court.
+// ---------------------------------------------------------------------------
+export const RIVER = { course: 'riverfront', kind: 'river', x: 0, z: -420, rx: 1100, rz: 360 };
+export const FOUNTAIN = { course: 'mall', kind: 'fountain', x: 1013, z: -12, rx: 4.5, rz: 4.5 };
+export const URBAN_WATER = [RIVER, FOUNTAIN];
 
-/** Emerald-turquoise desert canyon pools on Base Camp Moab. */
-export const MOAB_POOLS = [
-  { x: -38, z: 615, rx: 18, rz: 12 }, // Canyon Oasis Pool (borders holes 8 & 9)
-  { x: 56, z: 710, rx: 22, rz: 14 },  // Colorado River Pool (water carry on hole 5)
-];
-
-/** Retention swamp on the far side of holes 5–7. */
-export const SWAMPS = [
-  { x: 132, z: 8, rx: 20, rz: 32 },
-  { x: 128, z: 62, rx: 16, rz: 22 },
-];
-
-export const PUMPKIN_HILLS = [
-  {
-    num: 1,
-    name: 'Oak Meadow',
-    par: 4,
-    tee: [-19, 0, -42],
-    basket: [-78, 0, 70],
-    fairway: 25,
-    moss: 0.45,
-    blurb: 'Wide-open meadow · oaks frame the basket',
-  },
-  {
-    num: 2,
-    name: 'Long Straight',
-    par: 3,
-    tee: [-43.5, 0, 71.5],
-    basket: [-82, 0, -48],
-    fairway: 13,
-    moss: 0.7,
-    blurb: 'Long oak corridor · brush on the left',
-  },
-  {
-    num: 3,
-    name: 'Guarded',
-    par: 3,
-    tee: [-59.5, 0, -33],
-    basket: [-10, 0, -97],
-    fairway: 10,
-    moss: 0.4,
-    blurb: 'Short and straight · trees protect the basket',
-  },
-  {
-    num: 4,
-    name: 'Hyzer Lane',
-    par: 3,
-    tee: [-4.5, 0, -69.5],
-    basket: [80, 0, -70],
-    fairway: 13,
-    moss: 0.45,
-    blurb: 'Easy RHBH hyzer along the south woods',
-  },
-  {
-    num: 5,
-    name: 'Spanish Moss',
-    par: 3,
-    tee: [60, 0, -51],
-    basket: [106, 0, 10],
-    fairway: 8,
-    moss: 0.95,
-    blurb: 'Anny line · swamp right',
-  },
-  {
-    num: 6,
-    name: 'Low Ceiling',
-    par: 3,
-    tee: [98.5, 0, 34.5],
-    basket: [42, 0, 96],
-    fairway: 7,
-    moss: 0.7,
-    blurb: 'Low branches · tunnel out to the northwest clearing',
-  },
-  {
-    num: 7,
-    name: 'Swamp Line',
-    par: 3,
-    tee: [68, 0, 87],
-    basket: [124, 0, 124],
-    fairway: 11,
-    moss: 0.5,
-    blurb: 'High northern meadow drive framing the retention forest',
-  },
-  {
-    num: 8,
-    name: 'The Tunnel',
-    par: 3,
-    tee: [129.5, 0, 97],
-    basket: [68, 0, 48],
-    fairway: 5.5,
-    moss: 0.9,
-    blurb: 'Short ace run · laser-tight tunnel cutting south',
-  },
-  {
-    num: 9,
-    name: 'The Finisher',
-    par: 3,
-    tee: [92, 0, 40],
-    basket: [-2, 0, -36],
-    fairway: 20,
-    moss: 0.2,
-    blurb: 'Open finish back to the lot · one tree, then the pin',
-  },
-];
-
-export const GARGOYLE_GARDEN = [
-  { num: 1, name: 'Fern Gate', par: 3, tee: [-112, 0, -258], basket: [-42, 0, -246], fairway: 10, moss: 0.25, theme: 'tropical', blurb: 'Open lava meadow · ferns guard both sides' },
-  { num: 2, name: 'Garden Water', par: 3, tee: [-18.5, 0, -231.5], basket: [42, 0, -274], fairway: 8, moss: 0.25, theme: 'tropical', blurb: 'Shape the drive past the long garden pond' },
-  { num: 3, name: 'ʻŌhiʻa Rise', par: 3, tee: [69.5, 0, -270], basket: [112, 0, -332], fairway: 7, moss: 0.2, theme: 'tropical', blurb: 'Uphill tunnel · thin trunks crowd the landing zone' },
-  { num: 4, name: 'The Wreck', par: 3, tee: [113, 0, -359.5], basket: [48, 0, -389], fairway: 9, moss: 0.15, theme: 'tropical', landmark: 'wreck', blurb: 'Hyzer into the clearing · basket sits beside the old island wreck' },
-  { num: 5, name: 'Rainforest Needle', par: 3, tee: [40.5, 0, -415.5], basket: [-27, 0, -435], fairway: 4.8, moss: 0.35, theme: 'tropical', surface: 'leaf', blurb: 'Tightest gap on the course · stay arrow-straight' },
-  { num: 6, name: 'Hāpuʻu Bend', par: 3, tee: [-47.5, 0, -454], corner: [-83, 0, -432], basket: [-108, 0, -398], fairway: 6.5, moss: 0.3, theme: 'tropical', blurb: 'Fern-lined dogleg · late finish to the left' },
-  { num: 7, name: 'Canopy Gap', par: 3, tee: [-127.5, 0, -378.5], basket: [-86, 0, -335], fairway: 6, moss: 0.25, theme: 'tropical', teePad: [2.2, 4.2], blurb: 'Low canopy from the turf tee · trust the center seam' },
-  { num: 8, name: 'Lava Window', par: 3, tee: [-70.5, 0, -312], basket: [-18, 0, -343], fairway: 5.5, moss: 0.15, theme: 'tropical', blurb: 'Short technical window · black rock catches skips' },
-  { num: 9, name: 'Gargoyle', par: 4, tee: [5.5, 0, -328.5], corner: [-53, 0, -301], basket: [-101, 0, -270], fairway: 9, moss: 0.2, theme: 'tropical', blurb: 'Two-stage finishing hole · emerge into the fern meadow' },
-];
-
-/** Maple Hill Championship Course (Leicester, MA) — World #1 rated disc golf course */
-export const MAPLE_HILL = [
-  {
-    num: 1,
-    name: 'Pond Launch',
-    par: 4,
-    tee: [-18, 0, 150],
-    basket: [-82, 0, 240],
-    fairway: 14,
-    theme: 'maple',
-    blurb: 'Elevated launch past the sap grove to the open pine flat',
-  },
-  {
-    num: 2,
-    name: 'Sap House Alley',
-    par: 3,
-    tee: [-86.5, 0, 267.5],
-    basket: [-42, 0, 335],
-    fairway: 7.5,
-    theme: 'maple',
-    landmark: 'saphouse',
-    blurb: 'Tight sugar maple tunnel skimming past the rustic sap house',
-  },
-  {
-    num: 3,
-    name: 'Stone Wall Gap',
-    par: 3,
-    tee: [-32, 0, 361],
-    basket: [58, 0, 375],
-    fairway: 9,
-    theme: 'maple',
-    blurb: 'Punch through the colonial fieldstone wall into conifer rows',
-  },
-  {
-    num: 4,
-    name: 'Sapphire Pond Carry',
-    par: 3,
-    tee: [78.5, 0, 353.5],
-    basket: [12, 0, 310],
-    fairway: 12,
-    theme: 'maple',
-    blurb: 'Iconic water carry straight across sapphire pond to granite bank',
-  },
-  {
-    num: 5,
-    name: 'Christmas Tree Maze',
-    par: 3,
-    tee: [8.5, 0, 282.5],
-    basket: [-42, 0, 270],
-    fairway: 6.8,
-    theme: 'maple',
-    blurb: 'Shape a tight laser between sculpted spruce and fir tree farm lanes',
-  },
-  {
-    num: 6,
-    name: 'Granite Ridge',
-    par: 3,
-    tee: [-42, 0, 242.5],
-    basket: [-112, 0, 192],
-    fairway: 8.5,
-    theme: 'maple',
-    blurb: 'Uphill push along the weathered granite ridge framed by autumn maples',
-  },
-  {
-    num: 7,
-    name: 'The Old Orchard',
-    par: 3,
-    tee: [-108.5, 0, 164.5],
-    basket: [-49, 0, 146],
-    fairway: 9,
-    theme: 'maple',
-    blurb: 'Low maple ceiling · smooth sweeping hyzer into the shaded clearing',
-  },
-  {
-    num: 8,
-    name: 'The Eight',
-    par: 4,
-    tee: [-22, 0, 133],
-    corner: [35, 0, 185],
-    basket: [96, 0, 215],
-    fairway: 11,
-    theme: 'maple',
-    blurb: 'The legendary dogleg right wrapping the stone wall and pond edge',
-  },
-  {
-    num: 9,
-    name: 'Red Barn Finale',
-    par: 4,
-    tee: [83, 0, 239.5],
-    basket: [10, 0, 172],
-    fairway: 15,
-    theme: 'maple',
-    landmark: 'barn',
-    blurb: 'Championship finish toward the world-famous Maple Hill Red Barn',
-  },
-];
-
-/** Base Camp Adventure Course (Moab, Utah) — Navajo sandstone canyons, natural arches, and desert river oases */
-export const MOAB_CANYON = [
-  {
-    num: 1,
-    name: 'Navajo Arch',
-    par: 3,
-    tee: [-34, 0, 524],
-    basket: [-104, 0, 566],
-    basketY: 0,
-    fairway: 10.5,
-    theme: 'moab',
-    surface: 'sandstone',
-    landmark: 'arch',
-    blurb: 'Drive across red slickrock straight through the Navajo arch',
-  },
-  {
-    num: 2,
-    name: 'Slickrock Ledge',
-    par: 3,
-    tee: [-122, 0, 587.5],
-    basket: [-114, 0, 678],
-    fairway: 9.0,
-    theme: 'moab',
-    surface: 'sandstone',
-    blurb: 'Long canyon shelf · fast slickrock skips feed toward the pin',
-  },
-  {
-    num: 3,
-    name: 'Turret Pedestal',
-    par: 3,
-    tee: [-94.5, 0, 697.5],
-    basket: [-88, 0, 765],
-    fairway: 7.5,
-    theme: 'moab',
-    surface: 'sandstone',
-    landmark: 'pedestal',
-    blurb: 'Touch speed control · ground pin framed by a red-rock turret outcrop',
-  },
-  {
-    num: 4,
-    name: 'Painted Arroyo',
-    par: 4,
-    tee: [-64, 0, 778.5],
-    corner: [2, 0, 796],
-    basket: [68, 0, 772],
-    fairway: 11.5,
-    theme: 'moab',
-    surface: 'sand',
-    blurb: 'Sweeping dogleg right down the sandy northern desert wash',
-  },
-  {
-    num: 5,
-    name: 'Colorado Crossing',
-    par: 3,
-    tee: [77, 0, 746],
-    basket: [46, 0, 671],
-    fairway: 12.5,
-    theme: 'moab',
-    blurb: 'Signature carry across the emerald Colorado River oasis pool',
-  },
-  {
-    num: 6,
-    name: 'Slot Canyon Needle',
-    par: 3,
-    tee: [73.5, 0, 670.5],
-    basket: [112, 0, 626],
-    fairway: 6.0,
-    theme: 'moab',
-    surface: 'sandstone',
-    blurb: 'Short ace run · thread a laser gap between red-rock fins',
-  },
-  {
-    num: 7,
-    name: 'Hurrah Shelf',
-    par: 3,
-    tee: [121, 0, 600],
-    basket: [94, 0, 519],
-    fairway: 9.5,
-    theme: 'moab',
-    surface: 'sandstone',
-    blurb: 'High RHBH hyzer gliding down the sunlit eastern canyon rim',
-  },
-  {
-    num: 8,
-    name: 'Anticline Wash',
-    par: 4,
-    tee: [66.5, 0, 514],
-    corner: [14, 0, 542],
-    basket: [-2, 0, 606],
-    fairway: 11.0,
-    theme: 'moab',
-    surface: 'sand',
-    blurb: 'Two-stage desert wash dogleg curving toward the oasis rim',
-  },
-  {
-    num: 9,
-    name: 'Cathedral Buttes',
-    par: 3,
-    tee: [-18, 0, 628.5],
-    basket: [-22, 0, 718],
-    fairway: 13.5,
-    theme: 'moab',
-    surface: 'sandstone',
-    landmark: 'butte',
-    blurb: 'Grand canyon finish framed by twin cathedral red-rock spires',
-  },
-];
-
-/**
- * Four valley/forest courses built in their own regions beside the main park.
- * Each region carries its own out-of-bounds box and water.
- */
-export const PARK_ZONES = [
-  { course: 'echo', minX: 434, maxX: 696, minZ: -496, maxZ: -84 },
-  { course: 'milo', minX: 434, maxX: 690, minZ: 4, maxZ: 436 },
-  { course: 'turtle', minX: -696, maxX: -434, minZ: -496, maxZ: -84 },
-  { course: 'brook', minX: -696, maxX: -434, minZ: 4, maxZ: 436 },
-];
-
-const ECHO_CREEK = [];
-for (let x = 448; x <= 684; x += 18) {
-  ECHO_CREEK.push({ course: 'echo', kind: 'creek', x, z: Math.round(-292 + 22 * Math.sin((x - 440) / 38)), rx: 13, rz: 5 });
+/** z of the river's north bank at x. */
+export function riverBankZ(x) {
+  const u = (x - RIVER.x) / RIVER.rx;
+  return RIVER.z + RIVER.rz * Math.sqrt(Math.max(0, 1 - u * u));
 }
 
-/** Water for the four regional courses. kind: creek | river | pond | bayou. */
-export const REGION_WATER = [
-  ...ECHO_CREEK,
-  { course: 'echo', kind: 'pond', x: 610, z: -430, rx: 15, rz: 10 },
-  { course: 'milo', kind: 'river', x: 706, z: 220, rx: 22, rz: 250 },
-  { course: 'milo', kind: 'pond', x: 540, z: 260, rx: 15, rz: 11 },
-  { course: 'turtle', kind: 'bayou', x: -565, z: -205, rx: 24, rz: 13 },
-  { course: 'turtle', kind: 'bayou', x: -480, z: -370, rx: 14, rz: 19 },
-  { course: 'turtle', kind: 'bayou', x: -645, z: -320, rx: 13, rz: 18 },
-  { course: 'turtle', kind: 'bayou', x: -585, z: -440, rx: 19, rz: 10 },
-  { course: 'turtle', kind: 'bayou', x: -520, z: -290, rx: 10, rz: 8 },
-  { course: 'brook', kind: 'pond', x: -575, z: 215, rx: 12, rz: 9 },
+// ---------------------------------------------------------------------------
+// Solids: boxes the disc can hit (walls, buildings, kiosks), fly under
+// (ceilings, balconies, bridge decks) or land on (roofs and upper levels,
+// which are out of bounds). A box is centred on x/z, hw/hd are its half
+// width/depth, yaw turns it like an Object3D's rotation.y, y0/y1 its bottom
+// and top. `mat` sets the bounce and the sound; `look` tells world.js how to
+// draw it ('none' when another model draws it). `top` is what landing on it
+// does: 'ob' (out of bounds, with `label`) or 'slide' (the disc tips off a low
+// box such as a bench or a planter).
+// ---------------------------------------------------------------------------
+export const SOLIDS = [];
+
+function solid(course, x0, x1, z0, z1, y0, y1, mat, extra = {}) {
+  const s = {
+    course,
+    x: (x0 + x1) / 2,
+    z: (z0 + z1) / 2,
+    hw: Math.abs(x1 - x0) / 2,
+    hd: Math.abs(z1 - z0) / 2,
+    yaw: 0,
+    y0,
+    y1,
+    mat,
+    look: mat,
+    ...extra,
+  };
+  if (!s.top) s.top = s.y1 >= 3 ? 'ob' : 'slide';
+  SOLIDS.push(s);
+  return s;
+}
+
+// ---------------------------------------------------------------------------
+// Posts: upright cylinders (columns, lamp posts, stacks, railing balusters).
+// They bounce the disc exactly like a tree trunk. Trees are added by world.js.
+// ---------------------------------------------------------------------------
+export const POSTS = [];
+
+function post(course, x, z, r, h, look, mat = 'metal') {
+  const p = { course, x, z, r, h, look, mat };
+  POSTS.push(p);
+  return p;
+}
+
+function postLine(course, pts, spacing, r, h, look, mat) {
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [ax, az] = pts[i];
+    const [bx, bz] = pts[i + 1];
+    const len = Math.hypot(bx - ax, bz - az);
+    const n = Math.max(1, Math.round(len / spacing));
+    for (let k = i === 0 ? 0 : 1; k <= n; k++) {
+      post(course, ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n, r, h, look, mat);
+    }
+  }
+}
+
+function postRing(course, cx, cz, radius, r, h, look, mat, gapFrom = 0, gapTo = 0) {
+  const n = Math.max(6, Math.round((Math.PI * 2 * radius) / (r * 1.7)));
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    if (gapTo > gapFrom && a >= gapFrom && a <= gapTo) continue;
+    post(course, cx + Math.cos(a) * radius, cz + Math.sin(a) * radius, r, h, look, mat);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Out-of-bounds ground inside a course: a road, rail tracks, the street. A
+// disc may fly over these; it is out only if it comes down in one.
+// ---------------------------------------------------------------------------
+export const OB_ZONES = [];
+function obZone(course, x0, x1, z0, z1, label, look = 'none') {
+  OB_ZONES.push({ course, x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1), label, look });
+}
+
+/** Grass inside the riverfront parks (the disc stops sooner on it). */
+export const LAWNS = [];
+function lawn(course, x0, x1, z0, z1) {
+  LAWNS.push({ course, x0, x1, z0, z1 });
+}
+
+// ===========================================================================
+// QUEEN CITY RIVERFRONT — after the downtown Cincinnati round
+// ===========================================================================
+const RF = 'riverfront';
+
+// Ballpark and arena frame the hole 1 plaza (x 120..168).
+solid(RF, 30, 120, 22, 112, 0, 21, 'concrete', { look: 'ballpark', label: 'IN THE BALLPARK' });
+solid(RF, 168, 244, 30, 112, 0, 15, 'concrete', { look: 'arena', label: 'ON THE ARENA' });
+// Downtown blocks north of the riverfront highway.
+solid(RF, 30, 118, 142, 205, 0, 34, 'brick', { look: 'office', label: 'ON THE ROOF', tone: 0 });
+solid(RF, 170, 250, 142, 205, 0, 48, 'glass', { look: 'office', label: 'ON THE ROOF', tone: 1 });
+solid(RF, -300, -244, 72, 150, 0, 30, 'brick', { look: 'office', label: 'ON THE ROOF', tone: 2 });
+solid(RF, -228, -172, 72, 140, 0, 46, 'glass', { look: 'office', label: 'ON THE ROOF', tone: 3 });
+solid(RF, -156, -100, 72, 150, 0, 62, 'glass', { look: 'office', label: 'ON THE ROOF', tone: 4 });
+solid(RF, -84, -40, 72, 150, 0, 26, 'brick', { look: 'office', label: 'ON THE ROOF', tone: 5 });
+// Elevated highway across the top of the plaza, on piers.
+solid(RF, 20, 262, 120, 134, 6.4, 8.0, 'concrete', { look: 'overpass', label: 'ON THE HIGHWAY' });
+for (const px of [40, 82, 125, 163, 205, 246]) {
+  solid(RF, px - 1.6, px + 1.6, 121.5, 132.5, 0, 6.4, 'concrete', { look: 'pier' });
+}
+// Plaza lamp posts and tree planters.
+for (const lz of [24, 48, 72, 96, 152, 176]) {
+  post(RF, 123.5, lz, 0.16, 9, 'lamp');
+  post(RF, 164.5, lz, 0.16, 9, 'lamp');
+}
+export const PLAZA_PLANTERS = [
+  [131, 38], [158, 58], [132, 80], [157, 100], [131, 168], [158, 186],
+];
+for (const [x, z] of PLAZA_PLANTERS) post(RF, x, z, 1.7, 0.75, 'planter', 'concrete');
+
+// Hole 2: the caged walkway (a chain-link tunnel with a roof), with a road on
+// one side and rail tracks on the other.
+export const CAGE = { x0: 50, x1: 120, z0: -8, z1: -4, roof: 3.05 };
+solid(RF, CAGE.x0, CAGE.x1, CAGE.z0 - 0.06, CAGE.z0 + 0.06, 0, 3.35, 'fence', { look: 'none', label: 'ON THE CAGE' });
+solid(RF, CAGE.x0, CAGE.x1, CAGE.z1 - 0.06, CAGE.z1 + 0.06, 0, 3.35, 'fence', { look: 'none', label: 'ON THE CAGE' });
+solid(RF, CAGE.x0, CAGE.x1, CAGE.z0 - 0.1, CAGE.z1 + 0.1, CAGE.roof, 3.4, 'fence', { look: 'none', label: 'ON THE CAGE', top: 'ob' });
+obZone(RF, CAGE.x0, 126, CAGE.z1 + 0.15, 17, 'ON THE ROAD', 'road');
+obZone(RF, CAGE.x0, 126, -34, CAGE.z0 - 0.15, 'ON THE TRACKS', 'tracks');
+
+// The old suspension bridge: stone tower at the bank, an approach deck on
+// piers that the riverwalk passes under, and stairs up to the deck.
+export const BRIDGE = { x0: -27, x1: -13, deckY: 7.0, towerZ0: -68, towerZ1: -56 };
+solid(RF, -27, -13, -56, 112, 7.0, 8.4, 'concrete', { look: 'bridgeDeck', label: 'ON THE BRIDGE' });
+solid(RF, -27, -13, -470, -68, 8.0, 9.4, 'metal', { look: 'none', label: 'ON THE BRIDGE' });
+// The tower: two legs and a lintel, with the roadway passing through the arch.
+solid(RF, -33, -27, BRIDGE.towerZ0, BRIDGE.towerZ1, 0, 44, 'stone', { look: 'towerLeg', label: 'ON THE TOWER' });
+solid(RF, -13, -7, BRIDGE.towerZ0, BRIDGE.towerZ1, 0, 44, 'stone', { look: 'towerLeg', label: 'ON THE TOWER' });
+solid(RF, -27, -13, BRIDGE.towerZ0, BRIDGE.towerZ1, 17, 44, 'stone', { look: 'towerTop', label: 'ON THE TOWER' });
+solid(RF, -27, -13, BRIDGE.towerZ0, BRIDGE.towerZ1, 0, 9.0, 'stone', { look: 'towerBase', label: 'ON THE BRIDGE' });
+for (const pz of [8, 48, 88]) solid(RF, -27, -13, pz, pz + 3, 0, 7.0, 'stone', { look: 'pier' });
+// Cable anchorages beside the approach deck.
+for (const cx of [-30, -10]) solid(RF, cx - 1.6, cx + 1.6, 38, 42, 0, 10, 'stone', { look: 'anchor', label: 'ON THE BRIDGE' });
+for (let k = 0; k < 6; k++) {
+  const z0 = -42 + k * 4.6;
+  solid(RF, -13, -6.5, z0, z0 + 4.6, 0, 1.15 * (k + 1), 'stone', { look: 'stairs', label: 'ON THE STAIRS', top: 'ob', step: k });
+}
+
+// Hole 3 tees off under the steamboat stacks, a ring of tall white funnels
+// under a big red paddle wheel.
+export const STACKS = { x: -48, z: -40, radius: 5.6, h: 13 };
+for (let i = 0; i < 8; i++) {
+  const a = Math.PI / 8 + (i / 8) * Math.PI * 2;
+  post(RF, STACKS.x + Math.cos(a) * STACKS.radius, STACKS.z + Math.sin(a) * STACKS.radius, 0.55, STACKS.h, 'stack');
+}
+solid(RF, STACKS.x - 7, STACKS.x + 7, STACKS.z - 1.2, STACKS.z + 1.2, 13.4, 15.4, 'metal', { look: 'none', label: 'ON THE MONUMENT' });
+
+// Riverwalk railing (stops where the river steps run down to the water).
+function bankLine(x0, x1, inset) {
+  const pts = [];
+  for (let x = x0; x <= x1 + 1e-6; x += 6) pts.push([x, riverBankZ(x) + inset]);
+  return pts;
+}
+postLine(RF, bankLine(-204, -36, 1.2), 0.42, 0.11, 1.05, 'railing');
+postLine(RF, bankLine(-6, 150, 1.2), 0.42, 0.11, 1.05, 'railing');
+for (let x = -198; x <= 140; x += 18) {
+  if (x > -36 && x < -6) continue;
+  post(RF, x, riverBankZ(x) + 9, 0.13, 4.6, 'lamp');
+}
+
+// Hole 4: the river steps, terraced seating that runs down to the promenade.
+export const STEPS = { x0: -332, x1: -206, z0: -26, tiers: 8, tierDepth: 4.5, rise: 0.5 };
+for (let k = 0; k < STEPS.tiers; k++) {
+  const z0 = STEPS.z0 + k * STEPS.tierDepth;
+  solid(RF, STEPS.x0, STEPS.x1, z0, z0 + STEPS.tierDepth, 0, STEPS.rise * (k + 1), 'concrete', {
+    look: 'steps',
+    label: 'ON THE STEPS',
+    top: 'ob',
+    step: k,
+  });
+}
+
+// Hole 5: one level of a parking garage. Low ceiling, columns, parked cars.
+export const GARAGE = { x0: -394, x1: -330, z0: -8, z1: 126, ceiling: 2.8, gateX0: -372, gateX1: -352 };
+solid(RF, GARAGE.x0, GARAGE.x1, GARAGE.z0, GARAGE.z1, GARAGE.ceiling, 13.5, 'concrete', { look: 'garage', label: 'ON THE GARAGE' });
+solid(RF, GARAGE.x0, GARAGE.gateX0, GARAGE.z0 - 0.4, GARAGE.z0, 0, GARAGE.ceiling, 'concrete', { look: 'garageWall' });
+solid(RF, GARAGE.gateX1, GARAGE.x1, GARAGE.z0 - 0.4, GARAGE.z0, 0, GARAGE.ceiling, 'concrete', { look: 'garageWall' });
+solid(RF, GARAGE.x0, GARAGE.gateX0, GARAGE.z1, GARAGE.z1 + 0.4, 0, GARAGE.ceiling, 'concrete', { look: 'garageWall' });
+solid(RF, GARAGE.gateX1, GARAGE.x1, GARAGE.z1, GARAGE.z1 + 0.4, 0, GARAGE.ceiling, 'concrete', { look: 'garageWall' });
+solid(RF, GARAGE.x0 - 0.4, GARAGE.x0, GARAGE.z0 - 0.4, GARAGE.z1 + 0.4, 0, GARAGE.ceiling, 'concrete', { look: 'garageWall' });
+solid(RF, GARAGE.x1, GARAGE.x1 + 0.4, GARAGE.z0 - 0.4, GARAGE.z1 + 0.4, 0, GARAGE.ceiling, 'concrete', { look: 'garageWall' });
+export const GARAGE_COLUMNS_X = [-384, -370, -354, -340];
+for (const cx of GARAGE_COLUMNS_X) {
+  for (let cz = 1; cz <= 118; cz += 9) post(RF, cx, cz, 0.36, GARAGE.ceiling, 'column', 'concrete');
+}
+// Parked cars, nose in, in four rows. A fixed pattern leaves some stalls empty.
+export const GARAGE_CARS = [];
+{
+  const rows = [-390.6, -380.6, -373.4, -350.6, -343.4, -333.4];
+  let seed = 7;
+  for (const rx of rows) {
+    for (let cz = 2.2; cz <= 122; cz += 2.75) {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      if ((seed >> 8) % 100 < 38) continue;
+      const car = solid(RF, rx - 2.3, rx + 2.3, cz - 0.93, cz + 0.93, 0, 1.42, 'car', { look: 'none', top: 'slide', tint: (seed >> 4) % 8 });
+      GARAGE_CARS.push(car);
+    }
+  }
+}
+obZone(RF, -432, -300, GARAGE.z1 + 0.4, 205, 'OUT OF THE GARAGE');
+obZone(RF, -432, GARAGE.x0 - 0.4, GARAGE.z0 - 0.4, GARAGE.z1 + 0.4, 'IN THE STREET', 'road');
+
+// Street furniture: benches (a seat with a backrest) and trash cans on the
+// plaza and along the riverwalk. Discs bounce off them like everything else.
+export const RF_BENCHES = [];
+function bench(course, x, z, alongX, look = 'parkBench', h = 0.82) {
+  const hw = alongX ? 1.1 : 0.32;
+  const hd = alongX ? 0.32 : 1.1;
+  const b = solid(course, x - hw, x + hw, z - hd, z + hd, 0, h, 'wood', { look, top: 'slide', faceX: !alongX });
+  if (course === RF) RF_BENCHES.push(b);
+  return b;
+}
+for (const [x, z] of [[127, 30], [127, 62], [127, 90], [161, 42], [161, 70], [161, 90]]) bench(RF, x, z, false);
+for (const [x, z] of [[125.6, 46], [162.4, 56], [125.6, 104], [162.4, 104]]) post(RF, x, z, 0.32, 1.0, 'trash', 'metal');
+for (const x of [-153, -117, -81, -230, -266, -302, 20, 56, 92]) {
+  const z = riverBankZ(x) + 5.4;
+  bench(RF, x, z, true);
+  post(RF, x + 2.1, z + 0.2, 0.32, 1.0, 'trash', 'metal');
+}
+
+// Parks along the promenade.
+lawn(RF, -200, -58, -20, 64);
+lawn(RF, -332, -206, 10, 66);
+lawn(RF, -6, 60, -26, 0);
+
+// ===========================================================================
+// THE MALL — after the two-story Florence Mall round
+// Center court (with a skylight dome) joins the West and East halls and the
+// South wing; a passage off the East hall leads to the food court.
+// ===========================================================================
+const ML = 'mall';
+const WALL_TOP = 24;
+export const MALL = {
+  balconyY0: 5.0,
+  balconyY1: 6.6,
+  cc: { x0: 970, x1: 1030, z0: -30, z1: 30, roof: 16, void: { x0: 976, x1: 1024, z0: -24, z1: 24 } },
+  westHall: { x0: 870, x1: 970, z0: -12, z1: 12, roof: 12, voidZ: 7 },
+  eastHall: { x0: 1030, x1: 1250, z0: -12, z1: 12, roof: 12, voidZ: 7 },
+  southWing: { x0: 988, x1: 1012, z0: -100, z1: -30, roof: 12, voidX: 7 },
+  passage: { x0: 1110, x1: 1140, z0: 12, z1: 40, roof: 5.0 },
+  foodCourt: { x0: 1070, x1: 1200, z0: 40, z1: 112, roof: 8 },
+};
+const { cc, westHall, eastHall, southWing, passage, foodCourt } = MALL;
+const BY0 = MALL.balconyY0;
+const BY1 = MALL.balconyY1;
+const UPPER = { label: 'UPPER LEVEL', top: 'ob' };
+
+function wall(x0, x1, z0, z1, look = 'storefront', extra = {}) {
+  return solid(ML, x0, x1, z0, z1, 0, WALL_TOP, 'glass', { look, top: 'ob', label: 'UPPER LEVEL', ...extra });
+}
+function roof(x0, x1, z0, z1, y0, look) {
+  return solid(ML, x0, x1, z0, z1, y0, 60, 'concrete', { look, top: 'ob', label: 'ON THE ROOF' });
+}
+
+// Storefront walls (both levels share the wall line).
+wall(westHall.x0, westHall.x1, westHall.z1, westHall.z1 + 1);
+wall(westHall.x0, westHall.x1, westHall.z0 - 1, westHall.z0);
+wall(westHall.x0 - 1, westHall.x0, westHall.z0, westHall.z1, 'anchorGate');
+wall(cc.x0 - 1, cc.x0, cc.z0 - 1, westHall.z0);
+wall(cc.x0 - 1, cc.x0, westHall.z1, cc.z1 + 1);
+wall(cc.x1, cc.x1 + 1, cc.z0 - 1, eastHall.z0);
+wall(cc.x1, cc.x1 + 1, eastHall.z1, cc.z1 + 1);
+wall(cc.x0, 988, cc.z1, cc.z1 + 1);
+wall(1012, cc.x1, cc.z1, cc.z1 + 1);
+wall(988, 1012, cc.z1, cc.z1 + 1, 'entrance');
+wall(cc.x0, southWing.x0, cc.z0 - 1, cc.z0);
+wall(southWing.x1, cc.x1, cc.z0 - 1, cc.z0);
+wall(eastHall.x0, passage.x0, eastHall.z1, eastHall.z1 + 1);
+wall(passage.x1, eastHall.x1, eastHall.z1, eastHall.z1 + 1);
+wall(eastHall.x0, eastHall.x1, eastHall.z0 - 1, eastHall.z0);
+wall(eastHall.x1, eastHall.x1 + 1, eastHall.z0, eastHall.z1, 'anchorGate');
+wall(southWing.x0 - 1, southWing.x0, southWing.z0 - 1, southWing.z1);
+wall(southWing.x1, southWing.x1 + 1, southWing.z0 - 1, southWing.z1);
+wall(southWing.x0, southWing.x1, southWing.z0 - 1, southWing.z0, 'anchorGate');
+wall(passage.x0 - 1, passage.x0, passage.z0 + 1, passage.z1, 'plain');
+wall(passage.x1, passage.x1 + 1, passage.z0 + 1, passage.z1, 'plain');
+wall(foodCourt.x0 - 1, foodCourt.x0, foodCourt.z0 - 1, foodCourt.z1 + 1, 'plain');
+wall(foodCourt.x1, foodCourt.x1 + 1, foodCourt.z0 - 1, foodCourt.z1 + 1, 'plain');
+wall(foodCourt.x0, foodCourt.x1, foodCourt.z1, foodCourt.z1 + 1, 'plain');
+wall(foodCourt.x0, passage.x0 - 1, foodCourt.z0 - 1, foodCourt.z0, 'plain');
+wall(passage.x1 + 1, foodCourt.x1, foodCourt.z0 - 1, foodCourt.z0, 'plain');
+
+// Roofs: skylit voids, lower ceilings over the passage and food court.
+roof(westHall.x0, westHall.x1, westHall.z0, westHall.z1, westHall.roof, 'vault');
+roof(eastHall.x0, eastHall.x1, eastHall.z0, eastHall.z1, eastHall.roof, 'vault');
+roof(southWing.x0, southWing.x1, southWing.z0, southWing.z1, southWing.roof, 'vaultZ');
+roof(cc.x0, cc.x1, cc.z0, cc.z1, cc.roof, 'dome');
+roof(passage.x0, passage.x1, passage.z0, passage.z1, passage.roof, 'flatCeiling');
+roof(foodCourt.x0, foodCourt.x1, foodCourt.z0, foodCourt.z1, foodCourt.roof, 'foodCeiling');
+
+// Upper-level balconies: duck under them, and landing on one is out.
+function balcony(x0, x1, z0, z1, look = 'balcony', edge = null) {
+  return solid(ML, x0, x1, z0, z1, BY0, BY1, 'concrete', { look, edge, ...UPPER });
+}
+balcony(westHall.x0, westHall.x1, westHall.voidZ, westHall.z1, 'balcony', 'z-');
+balcony(westHall.x0, westHall.x1, westHall.z0, -westHall.voidZ, 'balcony', 'z+');
+balcony(eastHall.x0, eastHall.x1, eastHall.voidZ, eastHall.z1, 'balcony', 'z-');
+balcony(eastHall.x0, eastHall.x1, eastHall.z0, -eastHall.voidZ, 'balcony', 'z+');
+balcony(southWing.x0, southWing.x0 + 5, southWing.z0, southWing.z1, 'balcony', 'x+');
+balcony(southWing.x1 - 5, southWing.x1, southWing.z0, southWing.z1, 'balcony', 'x-');
+balcony(cc.x0, cc.x1, cc.void.z1, cc.z1, 'balcony', 'z-');
+balcony(cc.x0, cc.x1, cc.z0, cc.void.z0, 'balcony', 'z+');
+balcony(cc.x0, cc.void.x0, cc.void.z0, cc.void.z1, 'balcony', 'x+');
+balcony(cc.void.x1, cc.x1, cc.void.z0, cc.void.z1, 'balcony', 'x-');
+// Skybridges across the East hall and the escalator bridge in the South wing.
+export const SKYBRIDGES_X = [1060, 1160];
+for (const bx of SKYBRIDGES_X) balcony(bx, bx + 6, -eastHall.voidZ, eastHall.voidZ, 'skybridge');
+balcony(southWing.x0 + 5, southWing.x1 - 5, -62, -56, 'skybridge');
+
+// Balcony columns along the void edges.
+for (let x = eastHall.x0 + 6; x < eastHall.x1; x += 12) {
+  if (SKYBRIDGES_X.some((b) => x > b - 1 && x < b + 7)) continue;
+  post(ML, x, eastHall.voidZ, 0.42, BY0, 'mallColumn', 'concrete');
+  post(ML, x, -eastHall.voidZ, 0.42, BY0, 'mallColumn', 'concrete');
+}
+for (let x = westHall.x0 + 8; x < westHall.x1; x += 12) {
+  post(ML, x, westHall.voidZ, 0.42, BY0, 'mallColumn', 'concrete');
+  post(ML, x, -westHall.voidZ, 0.42, BY0, 'mallColumn', 'concrete');
+}
+for (let z = southWing.z0 + 8; z < southWing.z1; z += 12) {
+  if (z > -63 && z < -55) continue;
+  post(ML, southWing.x0 + 5, z, 0.42, BY0, 'mallColumn', 'concrete');
+  post(ML, southWing.x1 - 5, z, 0.42, BY0, 'mallColumn', 'concrete');
+}
+for (const [x, z] of [[976, -24], [1024, -24], [976, 24], [1024, 24], [976, 0], [1024, 0], [1000, 24], [1000, -24]]) {
+  if (z === -24 && x === 1000) continue; // the South wing opens here
+  post(ML, x, z, 0.5, BY0, 'mallColumn', 'concrete');
+}
+
+// Escalators up to the South wing bridge, stepped boxes from floor to deck.
+export const ESCALATORS = [
+  { x0: 994.0, x1: 995.8, z0: -86, z1: -62, up: true },
+  { x0: 1004.2, x1: 1006.0, z0: -86, z1: -62, up: false },
+];
+for (const e of ESCALATORS) {
+  const n = 4;
+  const len = (e.z1 - e.z0) / n;
+  for (let k = 0; k < n; k++) {
+    solid(ML, e.x0, e.x1, e.z0 + k * len, e.z0 + (k + 1) * len, 0, 1.4 * (k + 1), 'glass', {
+      look: 'none',
+      label: 'ON THE ESCALATOR',
+      top: 'ob',
+    });
+  }
+}
+
+// Center court: glass elevator, fountain (water), a round lounge, planters.
+export const CC_FEATURES = {
+  elevator: { x: 992, z: 12, r: 2.2 },
+  lounge: { x: 1012, z: 13, r: 5.5 },
+};
+post(ML, CC_FEATURES.elevator.x, CC_FEATURES.elevator.z, CC_FEATURES.elevator.r, cc.roof, 'elevator', 'glass');
+postRing(ML, FOUNTAIN.x, FOUNTAIN.z, FOUNTAIN.rx + 0.35, 0.3, 0.55, 'fountainRim', 'stone');
+post(ML, FOUNTAIN.x, FOUNTAIN.z, 0.7, 1.9, 'fountainCenter', 'stone');
+postRing(ML, CC_FEATURES.lounge.x, CC_FEATURES.lounge.z, CC_FEATURES.lounge.r, 0.3, 0.85, 'loungeWall', 'wood', 3.6, 4.6);
+
+// Kiosks, planters with palms, benches and kiddie rides in the halls.
+export const MALL_KIOSKS = [];
+function kiosk(x, z, len, wid, look = 'kiosk') {
+  const k = solid(ML, x - len / 2, x + len / 2, z - wid / 2, z + wid / 2, 0, 2.6, 'wood', { look, top: 'slide' });
+  MALL_KIOSKS.push(k);
+  return k;
+}
+kiosk(1078, -4.4, 7, 2.6);
+kiosk(1181, 3.4, 7, 2.6);
+kiosk(1214, -3.6, 5, 2.4);
+kiosk(918, 2.8, 7, 2.6);
+kiosk(944, -3.0, 5, 2.4);
+export const MALL_PLANTERS = [
+  [1101, 3.6], [1137, -3.8], [1205, 3.2], [930, -3.6], [956, 3.4],
+  [984, -16], [1022, 20], [984, 18], [1000, -45],
+];
+for (const [x, z] of MALL_PLANTERS) {
+  solid(ML, x - 1.7, x + 1.7, z - 1.7, z + 1.7, 0, 0.8, 'stone', { look: 'planter', top: 'slide' });
+}
+export const MALL_RIDES = [[1121, 4.6], [1226, -4.6], [904, -4.2]];
+for (const [x, z] of MALL_RIDES) post(ML, x, z, 0.85, 1.6, 'kiddieRide', 'metal');
+for (const x of [1046, 1094, 1142, 1190, 1236]) {
+  solid(ML, x - 1.1, x + 1.1, -10.9, -10.3, 0, 0.48, 'wood', { look: 'bench', top: 'slide' });
+}
+for (const x of [1070, 1118, 1166, 1214]) {
+  solid(ML, x - 1.1, x + 1.1, 10.3, 10.9, 0, 0.48, 'wood', { look: 'bench', top: 'slide' });
+}
+for (const x of [1048.2, 1096.2, 1144.2, 1192.2, 1238.2]) post(ML, x + 0.2, -11.05, 0.3, 1.0, 'trash', 'metal');
+for (const x of [1072.2, 1120.2, 1168.2, 1216.2]) post(ML, x + 0.2, 11.05, 0.3, 1.0, 'trash', 'metal');
+
+// Food court: counters along the back wall, red columns, carousel, tables.
+export const FOOD_STALLS = [];
+for (let i = 0; i < 6; i++) {
+  const x0 = foodCourt.x0 + 4 + i * 20.5;
+  FOOD_STALLS.push(solid(ML, x0, x0 + 18.5, foodCourt.z1 - 10, foodCourt.z1, 0, 4.2, 'wood', {
+    look: 'foodStall',
+    label: 'BEHIND THE COUNTER',
+    top: 'ob',
+    stall: i,
+  }));
+}
+for (const x of [1094, 1166]) {
+  for (const z of [58, 82]) post(ML, x, z, 0.5, foodCourt.roof, 'redColumn', 'concrete');
+}
+export const CAROUSEL = { x: 1176, z: 86, r: 6.2, h: 4.8 };
+post(ML, CAROUSEL.x, CAROUSEL.z, CAROUSEL.r, CAROUSEL.h, 'carousel', 'wood');
+
+// Tables fill the food court, with a narrow aisle left along each hole's line.
+export const FOOD_TABLES = [];
+{
+  const lines = [
+    [[1125, 36], [1157, 90]],
+    [[1096, 88], [1124, 2]],
+  ];
+  const keepOut = [[1157, 90, 7.5], [1096, 88, 4.5], [CAROUSEL.x, CAROUSEL.z, CAROUSEL.r + 2.2]];
+  for (const x of [1094, 1166]) for (const z of [58, 82]) keepOut.push([x, z, 2.0]);
+  for (let x = 1078; x <= 1194; x += 5.6) {
+    for (let z = 47; z <= 97; z += 5.4) {
+      const tx = x + ((Math.round(z) % 2) ? 1.4 : 0);
+      if (tx > passage.x0 - 2 && tx < passage.x1 + 2 && z < 52) continue;
+      if (keepOut.some(([kx, kz, kr]) => Math.hypot(tx - kx, z - kz) < kr)) continue;
+      if (lines.some(([a, b]) => distToSegment(tx, z, a[0], a[1], b[0], b[1]).dist < 2.2)) continue;
+      FOOD_TABLES.push([tx, z]);
+      post(ML, tx, z, 0.8, 0.78, 'table', 'wood');
+    }
+  }
+}
+
+// ===========================================================================
+// Holes
+// ===========================================================================
+
+/** Queen City Riverfront — five holes from the ballpark to the garage. */
+export const QUEEN_CITY = [
+  {
+    num: 1,
+    name: 'Ballpark Plaza',
+    par: 3,
+    tee: [144, 0, 158],
+    basket: [146, 0, 14],
+    fairway: 14,
+    blurb: 'Under the highway, then down the plaza between the ballpark and the arena',
+  },
+  {
+    num: 2,
+    name: 'The Cage',
+    par: 4,
+    tee: [118, 0, -6],
+    corner: [48, 0, -6],
+    basket: [2, 0, -38],
+    fairway: 2,
+    blurb: 'Keep it under the chain-link roof, then turn it toward the bridge stairs',
+  },
+  {
+    num: 3,
+    name: 'Steamboat Stacks',
+    par: 3,
+    tee: [-48, 0, -40],
+    basket: [-182, 0, -50],
+    fairway: 12,
+    blurb: 'Tee off under the stacks · the river rides the right side',
+  },
+  {
+    num: 4,
+    name: 'River Steps',
+    par: 4,
+    tee: [-196, 0, -42],
+    corner: [-268, 0, -50],
+    basket: [-364, 0, -32],
+    fairway: 14,
+    blurb: 'Down the promenade past the river steps · water right, stands left',
+  },
+  {
+    num: 5,
+    name: 'Garage Level',
+    par: 3,
+    tee: [-362, 0, -4],
+    basket: [-361, 0, 118],
+    fairway: 7,
+    blurb: 'Low ceiling, concrete columns and parked cars · keep it flat',
+  },
 ];
 
-/** Echo Valley — creek-cut hardwood valley under limestone bluffs. */
-export const ECHO_VALLEY = [
-  { num: 1, name: 'Valley Gate', par: 3, tee: [470, 0, -120], basket: [498, 0, -199], fairway: 11, theme: 'echo', blurb: 'Open drive down onto the valley floor' },
-  { num: 2, name: 'Echo Creek', par: 3, tee: [527, 0, -227.5], basket: [510, 0, -329], fairway: 7.5, theme: 'echo', blurb: 'Full carry over the creek to a shelf green' },
-  { num: 3, name: 'Bluff Line', par: 4, tee: [473.5, 0, -332.5], corner: [456.5, 0, -389], basket: [477, 0, -450], fairway: 7, theme: 'echo', blurb: 'Hug the limestone bluff, then turn it right' },
-  { num: 4, name: 'Sycamore Run', par: 3, tee: [493, 0, -427.5], basket: [556, 0, -431], fairway: 8, theme: 'echo', blurb: 'Flat line under white sycamore limbs' },
-  { num: 5, name: 'Ridge Shot', par: 3, tee: [545.5, 0, -394], basket: [570, 0, -343], fairway: 7, theme: 'echo', blurb: 'Short and tight · the ridge kicks long misses away' },
-  { num: 6, name: 'Footbridge', par: 3, tee: [552, 0, -314], basket: [558, 0, -218], fairway: 7.5, theme: 'echo', blurb: 'Second creek crossing · the bridge is not in play' },
-  { num: 7, name: 'Long Holler', par: 4, tee: [598, 0, -212.5], basket: [664, 0, -109], fairway: 10.5, theme: 'echo', blurb: 'Two good shots up the hollow to the upper meadow' },
-  { num: 8, name: "Hawk's Rest", par: 3, tee: [631, 0, -106.5], basket: [587, 0, -139], fairway: 11, theme: 'echo', blurb: 'Gentle hyzer from the high tee' },
-  { num: 9, name: 'Last Echo', par: 3, tee: [563, 0, -117], basket: [504, 0, -112], fairway: 8, theme: 'echo', blurb: 'Finish across the meadow back to the gate' },
-];
-
-/** Milo McIver — big Douglas firs and open meadows above the river. */
-export const MILO_MCIVER = [
-  { num: 1, name: 'Riverbend', par: 3, tee: [470, 0, 30], basket: [486, 0, 123], fairway: 10, theme: 'milo', blurb: 'Warm-up bomb into the first meadow' },
-  { num: 2, name: 'Meadow Run', par: 4, tee: [483.5, 0, 161.5], basket: [458, 0, 314], fairway: 10.5, theme: 'milo', blurb: 'Long, open, and all arm · fir line on the left' },
-  { num: 3, name: 'Fir Gate', par: 3, tee: [485, 0, 339.5], basket: [571, 0, 399], fairway: 14, theme: 'milo', blurb: 'Thread the gap between two giant Douglas firs' },
-  { num: 4, name: 'Hatchery', par: 3, tee: [606, 0, 388], basket: [614, 0, 310], fairway: 14.5, theme: 'milo', blurb: 'Downhill drive toward the river flats' },
-  { num: 5, name: 'The Big Turn', par: 4, tee: [582, 0, 325], corner: [523, 0, 273], basket: [516, 0, 212], fairway: 14.5, theme: 'milo', blurb: 'Dogleg left past the meadow pond' },
-  { num: 6, name: 'Douglas Gap', par: 3, tee: [528, 0, 177], basket: [577, 0, 115], fairway: 12.5, theme: 'milo', blurb: 'Hyzer down the fir corridor' },
-  { num: 7, name: 'High Meadow', par: 3, tee: [590, 0, 143], basket: [597, 0, 234], fairway: 14.5, theme: 'milo', blurb: 'Open shot · the river wind is the hazard' },
-  { num: 8, name: 'Long Meadow', par: 4, tee: [626.5, 0, 221], basket: [626, 0, 66], fairway: 15, theme: 'milo', blurb: 'Longest hole in the valley · river OB right' },
-  { num: 9, name: 'Riverbank', par: 3, tee: [597.5, 0, 44.5], basket: [506, 0, 48], fairway: 10.5, theme: 'milo', blurb: 'Big finish back toward the first tee' },
-];
-
-/** Turtle Bayou — cypress, Spanish moss, and black-water carries. */
-export const TURTLE_BAYOU = [
-  { num: 1, name: 'Boat Ramp', par: 3, tee: [-470, 0, -120], basket: [-515, 0, -163], fairway: 7.5, moss: 0.8, theme: 'bayou', blurb: 'Short opener under mossy cypress' },
-  { num: 2, name: 'Gator Carry', par: 3, tee: [-524, 0, -190.5], basket: [-614, 0, -229], fairway: 9, moss: 0.8, theme: 'bayou', blurb: 'All carry over the big bayou · no bailout' },
-  { num: 3, name: 'Cypress Knees', par: 3, tee: [-624, 0, -200.5], basket: [-644, 0, -144], fairway: 8, moss: 0.85, theme: 'bayou', blurb: 'Knees and roots wait for anything short' },
-  { num: 4, name: 'Heron Bend', par: 4, tee: [-657.5, 0, -176.5], corner: [-649.5, 0, -250], basket: [-617, 0, -296], fairway: 10, moss: 0.8, theme: 'bayou', blurb: 'Dogleg left along the slough' },
-  { num: 5, name: 'Snapping Turtle', par: 3, tee: [-603, 0, -322.5], basket: [-640, 0, -405], fairway: 8, moss: 0.8, theme: 'bayou', blurb: 'Water lurks left the whole way' },
-  { num: 6, name: 'Lily Pads', par: 3, tee: [-618.5, 0, -434], basket: [-549, 0, -458], fairway: 10.5, moss: 0.75, theme: 'bayou', blurb: 'Carry the lily pond to a peninsula green' },
-  { num: 7, name: 'Mudflat', par: 3, tee: [-513, 0, -446.5], basket: [-497, 0, -388], fairway: 8.5, moss: 0.8, theme: 'bayou', blurb: 'Soft ground · the disc sits where it lands' },
-  { num: 8, name: 'Long Bayou', par: 4, tee: [-522.5, 0, -368.5], basket: [-516, 0, -242], fairway: 8.5, moss: 0.85, theme: 'bayou', blurb: 'Lay up short of the water, then attack' },
-  { num: 9, name: 'Back Porch', par: 3, tee: [-491, 0, -229.5], basket: [-457, 0, -168], fairway: 10.5, moss: 0.75, theme: 'bayou', blurb: 'Easy finish to the bait shop porch' },
-];
-
-/** Brooktrails — tight lines through old-growth redwoods. */
-export const BROOKTRAILS = [
-  { num: 1, name: 'Cathedral', par: 3, tee: [-470, 0, 30], basket: [-466, 0, 107], fairway: 6, theme: 'redwood', surface: 'leaf', blurb: 'Straight up the aisle between giant redwoods' },
-  { num: 2, name: 'Fern Hollow', par: 3, tee: [-495, 0, 121], basket: [-532, 0, 178], fairway: 6, theme: 'redwood', blurb: 'Low ceiling · keep it under the canopy' },
-  { num: 3, name: 'Ridge Tunnel', par: 3, tee: [-527.5, 0, 207], basket: [-540, 0, 290], fairway: 6, theme: 'redwood', surface: 'leaf', blurb: 'Long tunnel past the fairy pool' },
-  { num: 4, name: "Needle's Eye", par: 3, tee: [-530, 0, 316], basket: [-528, 0, 372], fairway: 5.5, theme: 'redwood', blurb: 'Tightest gap in the grove' },
-  { num: 5, name: 'Switchback', par: 4, tee: [-565.5, 0, 378], corner: [-623.5, 0, 352.5], basket: [-648, 0, 311], fairway: 6, theme: 'redwood', blurb: 'Two-shot dogleg down the old logging road' },
-  { num: 6, name: 'Burl', par: 3, tee: [-665.5, 0, 286.5], basket: [-669, 0, 240], fairway: 6.5, theme: 'redwood', surface: 'leaf', blurb: 'Short putt-and-pray past the burl stump' },
-  { num: 7, name: 'Fog Gap', par: 3, tee: [-640.5, 0, 233.5], basket: [-623, 0, 168], fairway: 6, theme: 'redwood', blurb: 'Turnover through the fog line' },
-  { num: 8, name: 'Old Growth', par: 3, tee: [-594, 0, 163], basket: [-571, 0, 88], fairway: 6.5, theme: 'redwood', surface: 'leaf', blurb: 'Biggest trees on the course frame the pin' },
-  { num: 9, name: 'Trailhead', par: 3, tee: [-544.5, 0, 63.5], basket: [-514, 0, 33], fairway: 7, theme: 'redwood', blurb: 'Short finish back out to the trailhead' },
+/** The Mall — five holes through a two-story enclosed mall after hours. */
+export const THE_MALL = [
+  {
+    num: 1,
+    name: 'Escalator Run',
+    par: 3,
+    tee: [1000, 0, -94],
+    basket: [1005, 0, 0],
+    fairway: 4,
+    blurb: 'Split the escalators, duck the skybridge, land in center court',
+  },
+  {
+    num: 2,
+    name: 'The Long Hall',
+    par: 4,
+    tee: [1036, 0, 0],
+    basket: [1232, 0, 2],
+    fairway: 7,
+    blurb: 'Kiosks, kiddie rides and two skybridges to the anchor gate',
+  },
+  {
+    num: 3,
+    name: 'Under the Balcony',
+    par: 3,
+    tee: [1240, 0, 9.6],
+    basket: [1152, 0, 9.6],
+    fairway: 2.4,
+    blurb: 'A five-metre ceiling the whole way · storefronts left, columns right',
+  },
+  {
+    num: 4,
+    name: 'Food Court',
+    par: 3,
+    tee: [1126, 0, -2],
+    corner: [1125, 0, 36],
+    basket: [1157, 0, 90],
+    fairway: 6,
+    blurb: 'Up the passage, then turn right over the tables to the carousel',
+  },
+  {
+    num: 5,
+    name: 'Last Call',
+    par: 5,
+    tee: [1096, 0, 88],
+    corner: [1124, 0, 2],
+    basket: [982, 0, -10],
+    fairway: 7,
+    blurb: 'Back out of the food court and all the way to center court',
+  },
 ];
 
 export const COURSES = {
-  pumpkin: {
-    id: 'pumpkin',
-    name: 'Pumpkin Hills',
-    location: 'Florida',
-    blurb: 'Live-oak meadows, Spanish moss tunnels, and cypress swamps',
-    holes: PUMPKIN_HILLS,
+  riverfront: {
+    id: 'riverfront',
+    name: 'Queen City Riverfront',
+    location: 'Cincinnati, Ohio',
+    biome: 'Downtown Riverfront',
+    blurb: 'Ballpark plaza, a caged walkway, the river steps and a parking garage',
+    holes: QUEEN_CITY,
   },
-  gargoyle: {
-    id: 'gargoyle',
-    name: "Gargoyle's Garden",
-    location: 'Hawaiʻi',
-    blurb: 'Volcanic basalt lava rock, giant tree ferns, and rainforest gaps',
-    holes: GARGOYLE_GARDEN,
-  },
-  maple: {
-    id: 'maple',
-    name: 'Maple Hill',
-    location: 'Leicester, MA',
-    blurb: 'Iconic autumn sugar maples, fieldstone walls, and Sapphire Pond',
-    holes: MAPLE_HILL,
-  },
-  moab: {
-    id: 'moab',
-    name: 'Base Camp Moab',
-    location: 'Moab, Utah',
-    blurb: 'Sculpted red-rock canyons, natural arches, and desert river carries',
-    holes: MOAB_CANYON,
-  },
-  echo: {
-    id: 'echo',
-    name: 'Echo Valley',
-    location: 'Creek valley',
-    blurb: 'Hardwood valley floor, limestone bluffs, and a winding creek',
-    holes: ECHO_VALLEY,
-    region: true,
-  },
-  milo: {
-    id: 'milo',
-    name: 'Milo McIver',
-    location: 'Estacada, Oregon',
-    blurb: 'Towering Douglas firs, huge meadows, and the river on your right',
-    holes: MILO_MCIVER,
-    region: true,
-  },
-  turtle: {
-    id: 'turtle',
-    name: 'Turtle Bayou',
-    location: 'Bayou country',
-    blurb: 'Mossy cypress, black-water carries, and soft mudflats',
-    holes: TURTLE_BAYOU,
-    region: true,
-  },
-  brook: {
-    id: 'brook',
-    name: 'Brooktrails',
-    location: 'Willits, California',
-    blurb: 'Tight technical lines through old-growth redwoods',
-    holes: BROOKTRAILS,
-    region: true,
+  mall: {
+    id: 'mall',
+    name: 'The Mall',
+    location: 'Florence, Kentucky',
+    biome: 'Two-Story Mall',
+    blurb: 'Escalators, skybridges, balconies and the food court, after hours',
+    holes: THE_MALL,
+    indoor: true,
   },
 };
 
 for (const [key, c] of Object.entries(COURSES)) {
   for (const h of c.holes) {
     h.course = key;
-    if (c.region) h.region = true;
+    h.theme = key;
+    h.urban = true;
+    if (c.indoor) h.indoor = true;
   }
 }
 
-export const HOLES = PUMPKIN_HILLS;
-export const ALL_HOLES = [
-  ...PUMPKIN_HILLS,
-  ...GARGOYLE_GARDEN,
-  ...MAPLE_HILL,
-  ...MOAB_CANYON,
-  ...ECHO_VALLEY,
-  ...MILO_MCIVER,
-  ...TURTLE_BAYOU,
-  ...BROOKTRAILS,
-];
+export const HOLES = QUEEN_CITY;
+export const ALL_HOLES = [...QUEEN_CITY, ...THE_MALL];
+
+// ===========================================================================
+// Geometry helpers
+// ===========================================================================
 
 export function holePath(h) {
   if (h._path) return h._path;
@@ -518,6 +609,14 @@ export function holePath(h) {
 
 export function holeDistance(h) {
   return Math.hypot(h.basket[0] - h.tee[0], h.basket[2] - h.tee[2]);
+}
+
+/** Length of the hole as played (through the corner on a dogleg). */
+export function holeLength(h) {
+  const pts = holePath(h);
+  let d = 0;
+  for (let i = 0; i < pts.length - 1; i++) d += Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][2] - pts[i][2]);
+  return d;
 }
 
 export function holeYaw(h, from) {
@@ -554,158 +653,296 @@ export function holeAimPoint(h, from) {
     : basket;
 }
 
-// Pre-indexed water buckets with AABBs & reciprocal radii for O(1)-ish water rejection
-function compileWaterBucket(list) {
-  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
-  const items = list.map((p) => {
-    if (p.x - p.rx < minX) minX = p.x - p.rx;
-    if (p.x + p.rx > maxX) maxX = p.x + p.rx;
-    if (p.z - p.rz < minZ) minZ = p.z - p.rz;
-    if (p.z + p.rz > maxZ) maxZ = p.z + p.rz;
-    return { x: p.x, z: p.z, invRx: 1 / p.rx, invRz: 1 / p.rz };
-  });
-  return { minX, maxX, minZ, maxZ, items };
+export function zoneAt(x, z) {
+  for (let i = 0; i < URBAN_ZONES.length; i++) {
+    const r = URBAN_ZONES[i];
+    if (x > r.minX && x < r.maxX && z > r.minZ && z < r.maxZ) return r;
+  }
+  return null;
 }
 
-function hitWaterBucket(b, x, z) {
-  if (x < b.minX || x > b.maxX || z < b.minZ || z > b.maxZ) return false;
-  const items = b.items;
-  for (let i = 0; i < items.length; i++) {
-    const p = items[i];
-    const dx = (x - p.x) * p.invRx;
-    const dz = (z - p.z) * p.invRz;
-    if (dx * dx + dz * dz < 1) return true;
-  }
-  return false;
+/** Inside a course region (leaving it is out of bounds at once). */
+export function inPark(x, z) {
+  return zoneAt(x, z) !== null;
 }
-
-const WATER_PUMPKIN = compileWaterBucket([LAKE, ...SWAMPS]);
-const WATER_GARDEN = compileWaterBucket(GARDEN_PONDS);
-const WATER_MAPLE = compileWaterBucket(MAPLE_HILL_PONDS);
-const WATER_MOAB = compileWaterBucket(MOAB_POOLS);
-const WATER_REGIONS = (() => {
-  const byCourse = new Map();
-  for (const p of REGION_WATER) {
-    const k = p.course || 'other';
-    if (!byCourse.has(k)) byCourse.set(k, []);
-    byCourse.get(k).push(p);
-  }
-  return [...byCourse.values()].map(compileWaterBucket);
-})();
 
 export function isInWater(x, z) {
-  if (x >= -170 && x <= 170) {
-    if (z < -170) return hitWaterBucket(WATER_GARDEN, x, z);
-    if (z <= 120) return hitWaterBucket(WATER_PUMPKIN, x, z);
-    if (z <= 420) return hitWaterBucket(WATER_MAPLE, x, z);
-    return hitWaterBucket(WATER_MOAB, x, z);
+  for (let i = 0; i < URBAN_WATER.length; i++) {
+    const w = URBAN_WATER[i];
+    const dx = (x - w.x) / w.rx;
+    const dz = (z - w.z) / w.rz;
+    if (dx * dx + dz * dz < 1) return w;
   }
-  for (let i = 0; i < WATER_REGIONS.length; i++) {
-    if (hitWaterBucket(WATER_REGIONS[i], x, z)) return true;
-  }
-  return false;
+  return null;
 }
 
-// Every paved area (the lot and its paths) sits inside this box, so most
-// lookups can skip the per-hole tee/basket exclusions entirely.
-const PAVEMENT_BOUNDS = { minX: -54, maxX: 58, minZ: -84, maxZ: 52 };
-
-const PAVED_PATHS = [
-  [-40, 48, 8, 48],
-  [8, 48, 20, 20],
-  [20, -32, 20, -80],
-  [-28, 0, -50, 40],
-];
-
-// Only holes whose tee/basket fall inside or near PAVEMENT_BOUNDS can ever exclude pavement
-const PAVEMENT_EXCLUSION_HOLES = ALL_HOLES.filter(
-  (h) =>
-    (h.tee[0] >= PAVEMENT_BOUNDS.minX - 5 && h.tee[0] <= PAVEMENT_BOUNDS.maxX + 5 &&
-      h.tee[2] >= PAVEMENT_BOUNDS.minZ - 5 && h.tee[2] <= PAVEMENT_BOUNDS.maxZ + 5) ||
-    (h.basket[0] >= PAVEMENT_BOUNDS.minX - 5 && h.basket[0] <= PAVEMENT_BOUNDS.maxX + 5 &&
-      h.basket[2] >= PAVEMENT_BOUNDS.minZ - 5 && h.basket[2] <= PAVEMENT_BOUNDS.maxZ + 5)
-);
-
-export function isOnPavement(x, z) {
-  if (x < PAVEMENT_BOUNDS.minX || x > PAVEMENT_BOUNDS.maxX || z < PAVEMENT_BOUNDS.minZ || z > PAVEMENT_BOUNDS.maxZ) {
-    return false;
+/** The out-of-bounds ground zone at x/z (only out if the disc comes down there). */
+export function obZoneAt(x, z) {
+  for (let i = 0; i < OB_ZONES.length; i++) {
+    const o = OB_ZONES[i];
+    if (x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1) return o;
   }
-  let paved = x > PARKING.x0 && x < PARKING.x1 && z > PARKING.z0 && z < PARKING.z1;
-  if (!paved) {
-    for (let i = 0; i < PAVED_PATHS.length; i++) {
-      const seg = PAVED_PATHS[i];
-      const ax = seg[0], az = seg[1], abx = seg[2] - ax, abz = seg[3] - az;
-      const len2 = abx * abx + abz * abz || 1;
-      const t = ((x - ax) * abx + (z - az) * abz) / len2;
-      if (t > 0 && t < 1) {
-        const dx = x - ax - abx * t;
-        const dz = z - az - abz * t;
-        if (dx * dx + dz * dz < 2.56) {
-          paved = true;
-          break;
-        }
-      }
+  return null;
+}
+
+/** Out of bounds for a disc at this height: off the course, or down in an OB zone. */
+export function isOutOfBounds(x, y, z) {
+  if (!inPark(x, z)) return true;
+  return y < 0.5 && obZoneAt(x, z) !== null;
+}
+
+// --- Solid lookup grid -------------------------------------------------------
+const SOLID_CELL = 16;
+const solidGrid = new Map();
+for (const s of SOLIDS) {
+  s.cos = Math.cos(s.yaw);
+  s.sin = Math.sin(s.yaw);
+  const reach = Math.hypot(s.hw, s.hd) + 0.5;
+  const gx0 = Math.floor((s.x - reach) / SOLID_CELL);
+  const gx1 = Math.floor((s.x + reach) / SOLID_CELL);
+  const gz0 = Math.floor((s.z - reach) / SOLID_CELL);
+  const gz1 = Math.floor((s.z + reach) / SOLID_CELL);
+  for (let gx = gx0; gx <= gx1; gx++) {
+    for (let gz = gz0; gz <= gz1; gz++) {
+      const k = gx * 65536 + gz;
+      let cell = solidGrid.get(k);
+      if (!cell) solidGrid.set(k, (cell = []));
+      cell.push(s);
     }
   }
-  if (!paved) return false;
-  for (let i = 0; i < PAVEMENT_EXCLUSION_HOLES.length; i++) {
-    const h = PAVEMENT_EXCLUSION_HOLES[i];
-    let dx = x - h.tee[0], dz = z - h.tee[2];
-    if (dx * dx + dz * dz < 16) return false;
-    dx = x - h.basket[0]; dz = z - h.basket[2];
-    if (dx * dx + dz * dz < 10.24) return false;
-  }
-  return true;
+}
+const EMPTY = [];
+export function solidsNear(x, z) {
+  return solidGrid.get(Math.floor(x / SOLID_CELL) * 65536 + Math.floor(z / SOLID_CELL)) || EMPTY;
 }
 
-export function inPark(x, z) {
-  if (x > PARK.minX && x < PARK.maxX && z > PARK.minZ && z < PARK.maxZ) return true;
-  for (let i = 0; i < PARK_ZONES.length; i++) {
-    const r = PARK_ZONES[i];
-    if (x > r.minX && x < r.maxX && z > r.minZ && z < r.maxZ) return true;
+function toLocal(s, x, z, out) {
+  const dx = x - s.x;
+  const dz = z - s.z;
+  out.x = dx * s.cos - dz * s.sin;
+  out.z = dx * s.sin + dz * s.cos;
+  return out;
+}
+const _l = { x: 0, z: 0 };
+const _pl = { x: 0, z: 0 };
+
+/** A solid standing on the ground under x/z (walls, kiosks, buildings). */
+export function solidAt(x, z, pad = 0) {
+  const list = solidsNear(x, z);
+  for (let i = 0; i < list.length; i++) {
+    const s = list[i];
+    if (s.y0 > 1) continue;
+    toLocal(s, x, z, _l);
+    if (Math.abs(_l.x) < s.hw + pad && Math.abs(_l.z) < s.hd + pad) return s;
   }
-  return false;
+  return null;
+}
+
+/** Height of the lowest ceiling over x/z (Infinity outdoors). */
+export function ceilingAt(x, z) {
+  let c = Infinity;
+  const list = solidsNear(x, z);
+  for (let i = 0; i < list.length; i++) {
+    const s = list[i];
+    if (s.y0 < 1.5 || s.y0 >= c) continue;
+    toLocal(s, x, z, _l);
+    if (Math.abs(_l.x) < s.hw && Math.abs(_l.z) < s.hd) c = s.y0;
+  }
+  return c;
+}
+
+/** A solid occupying the point x/y/z (pad widens it sideways), for keeping cameras clear. */
+export function solidAtHeight(x, y, z, pad = 0) {
+  const list = solidsNear(x, z);
+  for (let i = 0; i < list.length; i++) {
+    const s = list[i];
+    if (y < s.y0 - pad || y > s.y1 + pad) continue;
+    toLocal(s, x, z, _l);
+    if (Math.abs(_l.x) < s.hw + pad && Math.abs(_l.z) < s.hd + pad) return s;
+  }
+  return null;
+}
+
+/** Moves a ground point out of any standing solid (so the thrower never stands in a wall). */
+export function clearOfSolids(p, pad = 0.5) {
+  for (let iter = 0; iter < 4; iter++) {
+    const s = solidAt(p.x, p.z, pad);
+    if (!s) return p;
+    toLocal(s, p.x, p.z, _l);
+    const ex = s.hw + pad - Math.abs(_l.x);
+    const ez = s.hd + pad - Math.abs(_l.z);
+    if (ex < ez) _l.x = (_l.x >= 0 ? 1 : -1) * (s.hw + pad + 0.02);
+    else _l.z = (_l.z >= 0 ? 1 : -1) * (s.hd + pad + 0.02);
+    p.x = s.x + _l.x * s.cos + _l.z * s.sin;
+    p.z = s.z - _l.x * s.sin + _l.z * s.cos;
+  }
+  return p;
+}
+
+export function postAt(x, z, pad = 0) {
+  for (let i = 0; i < POSTS.length; i++) {
+    const p = POSTS[i];
+    const dx = x - p.x;
+    const dz = z - p.z;
+    const r = p.r + pad;
+    if (dx * dx + dz * dz < r * r) return p;
+  }
+  return null;
 }
 
 export function isSafeLie(x, z) {
-  return inPark(x, z) && !isInWater(x, z) && !isOnPavement(x, z);
+  return inPark(x, z) && !isInWater(x, z) && !obZoneAt(x, z) && !solidAt(x, z, 0.35) && !postAt(x, z, 0.3);
 }
 
-export const SURFACE_FRICTION = {
-  pavement: 2.2,  // fast sliding and skipping
-  sandstone: 2.8, // fast slickrock skips/slides
-  green: 3.2,     // Circle 1 putting green trimmed turf
-  fairway: 3.8,   // well-manicured fairway
-  leaf: 4.8,      // pine straw / leaf mulch
-  sand: 5.6,      // desert wash sand
-  rough: 6.4,     // tall grass and brush stops the disc quickly
+// --- Disc against solids -------------------------------------------------------
+export const DISC_R = 0.11;
+const DISC_HALF_T = 0.02;
+
+/** How hard each material sends the disc back (normal restitution, kept tangential speed). */
+export const SOLID_BOUNCE = {
+  concrete: [0.4, 0.74],
+  stone: [0.42, 0.74],
+  brick: [0.38, 0.72],
+  glass: [0.34, 0.8],
+  metal: [0.46, 0.76],
+  fence: [0.12, 0.5],
+  wood: [0.3, 0.7],
+  car: [0.3, 0.72],
 };
 
-export function getSurfaceType(x, z, h) {
-  if (isInWater(x, z)) return 'water';
-  if (isOnPavement(x, z)) return 'pavement';
-  if (h) {
-    const bdx = x - h.basket[0];
-    const bdz = z - h.basket[2];
-    if (bdx * bdx + bdz * bdz < 100) return 'green';
-    const pts = holePath(h);
-    const lim = h.fairway * 1.05;
-    const lim2 = lim * lim;
-    for (let i = 0; i < pts.length - 1; i++) {
-      const ax = pts[i][0], az = pts[i][2];
-      const abx = pts[i + 1][0] - ax, abz = pts[i + 1][2] - az;
-      const len2 = abx * abx + abz * abz || 1;
-      let t = ((x - ax) * abx + (z - az) * abz) / len2;
-      if (t < 0) t = 0;
-      else if (t > 1) t = 1;
-      const dx = x - ax - abx * t;
-      const dz = z - az - abz * t;
-      if (dx * dx + dz * dz < lim2) {
-        return h.surface || 'fairway';
-      }
-    }
+/**
+ * Resolve the disc against the solids it is overlapping after a step from
+ * `prev` to `pos`. Moves it back out and changes `vel` in place, and returns
+ * what happened ({ kind: 'side' | 'ceiling' | 'roof' | 'slide', solid, nx, nz })
+ * or null. A 'roof' contact means it came down on top of something that is
+ * out of bounds; the caller ends the throw there.
+ */
+export function solidContact(prev, pos, vel) {
+  let result = null;
+  for (let pass = 0; pass < 2; pass++) {
+    const hit = resolveOne(prev, pos, vel);
+    if (!hit) break;
+    result = hit;
+    if (hit.kind === 'roof') break;
   }
-  return 'rough';
+  return result;
+}
+
+function resolveOne(prev, pos, vel) {
+  const list = solidsNear(pos.x, pos.z);
+  for (let i = 0; i < list.length; i++) {
+    const s = list[i];
+    if (pos.y + DISC_HALF_T <= s.y0 || pos.y - DISC_HALF_T >= s.y1) continue;
+    const hw = s.hw + DISC_R;
+    const hd = s.hd + DISC_R;
+    toLocal(s, pos.x, pos.z, _l);
+    const ax = Math.abs(_l.x);
+    const az = Math.abs(_l.z);
+    if (ax >= hw || az >= hd) continue;
+
+    toLocal(s, prev.x, prev.z, _pl);
+    const pax = Math.abs(_pl.x);
+    const paz = Math.abs(_pl.z);
+    const wasInXZ = pax < hw && paz < hd;
+
+    let face;
+    if (wasInXZ && prev.y + DISC_HALF_T <= s.y0 + 1e-6) face = 'bottom';
+    else if (wasInXZ && prev.y - DISC_HALF_T >= s.y1 - 1e-6) face = 'top';
+    else if (!wasInXZ) {
+      if (pax >= hw && paz < hd) face = 'x';
+      else if (paz >= hd && pax < hw) face = 'z';
+      else {
+        const tx = (pax - hw) / Math.max(1e-6, pax - ax);
+        const tz = (paz - hd) / Math.max(1e-6, paz - az);
+        face = tx >= tz ? 'x' : 'z';
+      }
+    } else {
+      // Already inside (released against a wall, say): leave by the shortest way.
+      const dx = hw - ax;
+      const dz = hd - az;
+      const dBottom = s.y0 > 0.3 ? pos.y - s.y0 : Infinity;
+      const dTop = s.y1 - pos.y;
+      const m = Math.min(dx, dz, dBottom, dTop);
+      face = m === dx ? 'x' : m === dz ? 'z' : m === dBottom ? 'bottom' : 'top';
+    }
+
+    if (face === 'bottom') {
+      pos.y = s.y0 - DISC_HALF_T - 0.02;
+      vel.y = -Math.abs(vel.y) * 0.3 - 0.15;
+      vel.x *= 0.84;
+      vel.z *= 0.84;
+      return { kind: 'ceiling', solid: s, nx: 0, nz: 0 };
+    }
+    if (face === 'top') {
+      if (s.top === 'ob') {
+        pos.y = s.y1 + 0.02;
+        vel.x = 0;
+        vel.y = 0;
+        vel.z = 0;
+        return { kind: 'roof', solid: s, nx: 0, nz: 0 };
+      }
+      // A low box: the disc tips off the nearer long edge and drops.
+      face = hw - ax < hd - az ? 'x' : 'z';
+      const n = pushOut(s, pos, face, hw, hd);
+      const speed = Math.hypot(vel.x, vel.z);
+      vel.x = n.nx * Math.min(1.2, 0.4 + speed * 0.2);
+      vel.z = n.nz * Math.min(1.2, 0.4 + speed * 0.2);
+      vel.y = Math.min(vel.y, 0);
+      return { kind: 'slide', solid: s, nx: n.nx, nz: n.nz };
+    }
+
+    const n = pushOut(s, pos, face, hw, hd);
+    const [e, keep] = SOLID_BOUNCE[s.mat] || SOLID_BOUNCE.concrete;
+    const vn = vel.x * n.nx + vel.z * n.nz;
+    if (vn < 0) {
+      const tx = vel.x - vn * n.nx;
+      const tz = vel.z - vn * n.nz;
+      vel.x = tx * keep - vn * e * n.nx;
+      vel.z = tz * keep - vn * e * n.nz;
+      vel.y *= 0.7;
+    }
+    return { kind: 'side', solid: s, nx: n.nx, nz: n.nz };
+  }
+  return null;
+}
+
+function pushOut(s, pos, face, hw, hd) {
+  toLocal(s, pos.x, pos.z, _l);
+  let nlx = 0;
+  let nlz = 0;
+  if (face === 'x') {
+    nlx = _l.x >= 0 ? 1 : -1;
+    _l.x = nlx * (hw + 0.012);
+  } else {
+    nlz = _l.z >= 0 ? 1 : -1;
+    _l.z = nlz * (hd + 0.012);
+  }
+  pos.x = s.x + _l.x * s.cos + _l.z * s.sin;
+  pos.z = s.z - _l.x * s.sin + _l.z * s.cos;
+  return { nx: nlx * s.cos + nlz * s.sin, nz: -nlx * s.sin + nlz * s.cos };
+}
+
+// --- Surfaces -----------------------------------------------------------------
+export const SURFACE_FRICTION = {
+  tile: 2.3,      // polished mall floor: the disc slides a long way
+  concrete: 2.7,  // plazas, promenade and garage deck
+  lawn: 3.9,      // park grass
+  rough: 6.4,     // anything else soft
+};
+
+export function lawnAt(x, z) {
+  for (let i = 0; i < LAWNS.length; i++) {
+    const l = LAWNS[i];
+    if (x > l.x0 && x < l.x1 && z > l.z0 && z < l.z1) return l;
+  }
+  return null;
+}
+
+export function getSurfaceType(x, z) {
+  if (isInWater(x, z)) return 'water';
+  if (lawnAt(x, z)) return 'lawn';
+  const zone = zoneAt(x, z);
+  return zone ? zone.ground : 'concrete';
 }
 
 export function feet(meters) {
@@ -721,7 +958,7 @@ export function distToSegment(x, z, ax, az, bx, bz) {
   return { dist: Math.hypot(x - ax - abx * t, z - az - abz * t), t };
 }
 
-export const COURSE_PAR = PUMPKIN_HILLS.reduce((s, h) => s + h.par, 0);
 export function coursePar(course) {
   return course.holes.reduce((sum, hole) => sum + hole.par, 0);
 }
+export const COURSE_PAR = coursePar(COURSES.riverfront);

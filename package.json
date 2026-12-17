@@ -1,8 +1,8 @@
 {
-  "name": "disc-golf",
+  "name": "ultimate-urban-disc-golf",
   "version": "1.0.0",
   "private": true,
-  "description": "3D Disc Golf — eight 9-hole courses",
+  "description": "Ultimate Urban Disc Golf — two urban courses, built on the 3D Disc Golf engine",
   "scripts": {
     "start": "node scripts/build-single.mjs && node serve.js --open",
     "serve": "node serve.js",

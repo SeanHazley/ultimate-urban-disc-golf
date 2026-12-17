@@ -1,15 +1,9 @@
 // Pure Web Audio API procedural soundtrack engine for Disc Golf
-// 4 distinct 16-bar (A-A'-B-A) looping course songs, studio-balanced to sit warmly under SFX.
+// 16-bar (A-A'-B-A) looping course songs, studio-balanced to sit warmly under SFX.
 
 export const COURSE_TRACKS = {
-  pumpkin: { id: 'pumpkin', title: 'Sunlit Live Oaks', vibe: 'Breezy Acoustic Folk', bpm: 92 },
-  gargoyle: { id: 'gargoyle', title: 'Tradewind Canopy', vibe: 'Hawaiian Slack-Key & Marimba', bpm: 96 },
-  maple: { id: 'maple', title: 'October Gold', vibe: 'New England Autumn Chamber', bpm: 84 },
-  moab: { id: 'moab', title: 'Red Rock Horizon', vibe: 'Desert Canyon Guitar & Flute', bpm: 80 },
-  echo: { id: 'echo', title: 'Creekstone Ramble', vibe: 'Front-Porch Fingerpicking', bpm: 90 },
-  milo: { id: 'milo', title: 'Fir Line', vibe: 'Pacific Northwest Piano & Harp', bpm: 76 },
-  turtle: { id: 'turtle', title: 'Spanish Moss Shuffle', vibe: 'Swamp Blues Rhodes & Slide', bpm: 84 },
-  brook: { id: 'brook', title: 'Redwood Hush', vibe: 'Misty Forest Harp & Flute', bpm: 70 },
+  riverfront: { id: 'riverfront', title: 'Riverfront Shuffle', vibe: 'Blues Rhodes & Slide', bpm: 84 },
+  mall: { id: 'mall', title: 'Upper Level', vibe: 'Mall Piano & Harp', bpm: 76 },
   menu: { id: 'menu', title: 'Golden Fairway', vibe: 'Warm Acoustic Prelude', bpm: 78 },
 };
 
@@ -346,57 +340,6 @@ function playNylonHarp(ctx, bus, time, midi, dur, vel) {
   osc2.stop(t0 + d + 0.03);
 }
 
-function playMarimba(ctx, bus, time, midi, dur, vel, steelPanMix = 0.2) {
-  const t0 = safeTime(ctx, time);
-  const d = safeDur(dur);
-  const v = clamp(vel, 0.01, 1.0);
-  const freq = midiToFreq(midi);
-
-  const osc1 = ctx.createOscillator();
-  const overtone = ctx.createOscillator();
-  const overtoneGain = ctx.createGain();
-  const panOsc = ctx.createOscillator();
-  const panGain = ctx.createGain();
-  const amp = ctx.createGain();
-
-  osc1.type = 'sine';
-  osc1.frequency.setValueAtTime(freq, t0);
-
-  // Classic wooden marimba 4th harmonic transient
-  overtone.type = 'sine';
-  overtone.frequency.setValueAtTime(safeFreq(freq * 4), t0);
-  overtoneGain.gain.setValueAtTime(0.22, t0);
-  overtoneGain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.055);
-
-  // Tropical steel-pan 2nd harmonic shimmer
-  panOsc.type = 'triangle';
-  panOsc.frequency.setValueAtTime(safeFreq(freq * 2), t0);
-  panGain.gain.setValueAtTime(safeGain(steelPanMix * 0.26), t0);
-  panGain.gain.exponentialRampToValueAtTime(0.0001, t0 + Math.min(0.22, d * 0.65));
-
-  const peak = safeGain(v * 0.28);
-  amp.gain.setValueAtTime(0.0001, t0);
-  amp.gain.linearRampToValueAtTime(peak, t0 + 0.004);
-  amp.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
-
-  osc1.connect(amp);
-  overtone.connect(overtoneGain);
-  overtoneGain.connect(amp);
-  panOsc.connect(panGain);
-  panGain.connect(amp);
-
-  const sends = routeVoice(amp, bus, 0.84, 0.36);
-  const nodes = [osc1, overtone, overtoneGain, panOsc, panGain, amp, ...sends];
-
-  osc1.onended = () => disconnectAll(nodes);
-  osc1.start(t0);
-  overtone.start(t0);
-  panOsc.start(t0);
-  osc1.stop(t0 + d + 0.03);
-  overtone.stop(t0 + d + 0.03);
-  panOsc.stop(t0 + d + 0.03);
-}
-
 function playFluteLead(ctx, bus, noiseBuf, time, midi, dur, vel, opts = {}) {
   const t0 = safeTime(ctx, time);
   const d = safeDur(dur);
@@ -580,50 +523,6 @@ function playBass(ctx, bus, time, midi, dur, vel, style = 'upright') {
   osc2.stop(t0 + d + 0.04);
 }
 
-function playCanyonPad(ctx, bus, time, midis, dur, vel) {
-  const t0 = safeTime(ctx, time);
-  const d = safeDur(dur);
-  const v = clamp(vel, 0.01, 1.0);
-  const perNote = safeGain((v * 0.16) / Math.max(1, Math.sqrt(midis.length)));
-
-  for (let i = 0; i < midis.length; i += 1) {
-    const freq = midiToFreq(midis[i]);
-    const osc1 = ctx.createOscillator();
-    const osc2 = ctx.createOscillator();
-    const filter = ctx.createBiquadFilter();
-    const amp = ctx.createGain();
-
-    osc1.type = 'sine';
-    osc2.type = 'triangle';
-    osc1.frequency.setValueAtTime(freq, t0);
-    osc2.frequency.setValueAtTime(safeFreq(freq * 1.003), t0);
-
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(520, t0);
-    filter.frequency.linearRampToValueAtTime(1350, t0 + d * 0.45);
-    filter.frequency.linearRampToValueAtTime(580, t0 + d);
-
-    const atk = Math.min(0.45, d * 0.3);
-    amp.gain.setValueAtTime(0.0001, t0);
-    amp.gain.linearRampToValueAtTime(perNote, t0 + atk);
-    amp.gain.setValueAtTime(safeGain(perNote * 0.85), t0 + Math.max(atk, d * 0.72));
-    amp.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
-
-    osc1.connect(filter);
-    osc2.connect(filter);
-    filter.connect(amp);
-
-    const sends = routeVoice(amp, bus, 0.55, 0.65);
-    const nodes = [osc1, osc2, filter, amp, ...sends];
-
-    osc1.onended = () => disconnectAll(nodes);
-    osc1.start(t0);
-    osc2.start(t0);
-    osc1.stop(t0 + d + 0.05);
-    osc2.stop(t0 + d + 0.05);
-  }
-}
-
 function playShaker(ctx, bus, noiseBuf, time, vel, brightness = 6200) {
   if (!noiseBuf) return;
   const t0 = safeTime(ctx, time);
@@ -654,32 +553,6 @@ function playShaker(ctx, bus, noiseBuf, time, vel, brightness = 6200) {
   src.stop(t0 + d + 0.02);
 }
 
-function playWoodRim(ctx, bus, time, vel, pitch = 780) {
-  const t0 = safeTime(ctx, time);
-  const v = clamp(vel, 0.01, 1.0);
-  const d = 0.055;
-  const f = safeFreq(pitch);
-
-  const osc = ctx.createOscillator();
-  const amp = ctx.createGain();
-  osc.type = 'triangle';
-  osc.frequency.setValueAtTime(safeFreq(f * 1.18), t0);
-  osc.frequency.exponentialRampToValueAtTime(f, t0 + 0.014);
-
-  const peak = safeGain(v * 0.16);
-  amp.gain.setValueAtTime(0.0001, t0);
-  amp.gain.linearRampToValueAtTime(peak, t0 + 0.002);
-  amp.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
-
-  osc.connect(amp);
-  const sends = routeVoice(amp, bus, 0.85, 0.24);
-  const nodes = [osc, amp, ...sends];
-
-  osc.onended = () => disconnectAll(nodes);
-  osc.start(t0);
-  osc.stop(t0 + d + 0.02);
-}
-
 function playBrushPulse(ctx, bus, noiseBuf, time, vel) {
   if (!noiseBuf) return;
   const t0 = safeTime(ctx, time);
@@ -708,32 +581,6 @@ function playBrushPulse(ctx, bus, noiseBuf, time, vel) {
   src.onended = () => disconnectAll(nodes);
   src.start(t0);
   src.stop(t0 + d + 0.02);
-}
-
-function playCanyonTom(ctx, bus, time, vel, pitch = 92) {
-  const t0 = safeTime(ctx, time);
-  const v = clamp(vel, 0.01, 1.0);
-  const d = 0.28;
-  const f = safeFreq(pitch);
-
-  const osc = ctx.createOscillator();
-  const amp = ctx.createGain();
-  osc.type = 'sine';
-  osc.frequency.setValueAtTime(safeFreq(f * 1.75), t0);
-  osc.frequency.exponentialRampToValueAtTime(f, t0 + 0.055);
-
-  const peak = safeGain(v * 0.30);
-  amp.gain.setValueAtTime(0.0001, t0);
-  amp.gain.linearRampToValueAtTime(peak, t0 + 0.005);
-  amp.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
-
-  osc.connect(amp);
-  const sends = routeVoice(amp, bus, 0.82, 0.38);
-  const nodes = [osc, amp, ...sends];
-
-  osc.onended = () => disconnectAll(nodes);
-  osc.start(t0);
-  osc.stop(t0 + d + 0.03);
 }
 
 function playGlockenspiel(ctx, bus, time, midi, dur, vel) {
@@ -777,7 +624,7 @@ function playGlockenspiel(ctx, bus, time, midi, dur, vel) {
 // --- Course-Keyed Musical Celebration Stingers ---
 
 const STINGER_PALETTES = {
-  pumpkin: {
+  riverfront: {
     par: [69, 74],                          // A4 -> D5
     birdie: [74, 78, 81],                   // D5 - F#5 - A5
     eagle: [74, 78, 81, 85, 88],            // Dmaj9 ascending
@@ -789,19 +636,7 @@ const STINGER_PALETTES = {
     streak: [74, 78, 86],                   // D5 - F#5 - D6 bright rising motif
     starWin: [74, 78, 81, 83, 86, 90],      // D5 - F#5 - A5 - B5 - D6 - F#6 fanfare
   },
-  gargoyle: {
-    par: [72, 77],                          // C5 -> F5
-    birdie: [77, 81, 84],                   // F5 - A5 - C6
-    eagle: [77, 81, 84, 88, 91],            // Fmaj9 ascending
-    ace: [77, 81, 84, 88, 89, 93],          // Soaring Fmaj9 -> A6
-    aceChime: [89, 101],                    // F6 + F7 shimmer
-    roundChord: [65, 69, 72, 76, 79],       // Fmaj9 swell
-    parked: [84, 89],                       // C6 -> F6 crystalline chime
-    throwIn: [72, 77, 81, 84, 89],          // C5 -> F6 tropical flourish
-    streak: [77, 81, 89],                   // F5 - A5 - F6 bright rising motif
-    starWin: [77, 81, 84, 86, 89, 93],      // F5 - A5 - C6 - D6 - F6 - A6 island fanfare
-  },
-  maple: {
+  mall: {
     par: [79, 84],                          // G5 -> C6
     birdie: [72, 76, 79],                   // C5 - E5 - G5
     eagle: [72, 76, 79, 83, 86],            // Cmaj9 ascending
@@ -813,18 +648,6 @@ const STINGER_PALETTES = {
     streak: [72, 76, 84],                   // C5 - E5 - C6 bright rising motif
     starWin: [72, 76, 79, 81, 84, 88],      // C5 - E5 - G5 - A5 - C6 - E6 chamber fanfare
   },
-  moab: {
-    par: [69, 74],                          // A4 -> D5
-    birdie: [74, 81, 86],                   // D5 - A5 - D6 open fifth
-    eagle: [74, 78, 81, 84, 88],            // D9 Mixolydian ascending
-    ace: [74, 81, 84, 86, 88, 90],          // Soaring desert horizon
-    aceChime: [86, 98],                     // D6 + D7 shimmer
-    roundChord: [62, 69, 74, 78, 81],       // Open D major canyon swell
-    parked: [81, 86],                       // A5 -> D6 desert chime
-    throwIn: [69, 74, 81, 84, 86],          // A4 -> D6 canyon flourish
-    streak: [74, 81, 86],                   // D5 - A5 - D6 rising motif
-    starWin: [74, 78, 81, 86, 88, 90],      // D5 - F#5 - A5 - D6 - E6 - F#6 canyon fanfare
-  },
 };
 
 const VALID_STINGER_KINDS = new Set([
@@ -833,19 +656,14 @@ const VALID_STINGER_KINDS = new Set([
 ]);
 
 function triggerCourseStinger(ctx, bus, noiseBuf, courseId, kind) {
-  const id = STINGER_PALETTES[courseId] ? courseId : 'pumpkin';
+  const id = STINGER_PALETTES[courseId] ? courseId : 'riverfront';
   const pal = STINGER_PALETTES[id];
   const now = safeTime(ctx, ctx.currentTime) + 0.015;
 
   const playNote = (midi, t, dur, vel) => {
-    if (id === 'gargoyle') {
-      playMarimba(ctx, bus, t, midi, dur, vel, 0.42);
-    } else if (id === 'maple') {
+    if (id === 'mall') {
       playNylonHarp(ctx, bus, t, midi, dur, vel);
       playGlockenspiel(ctx, bus, t, midi, dur * 0.9, vel * 0.45);
-    } else if (id === 'moab') {
-      playAcousticGuitar(ctx, bus, t, midi - 12, dur * 1.1, vel * 0.85, { dry: 0.80, wet: 0.55 });
-      playFluteLead(ctx, bus, noiseBuf, t, midi, dur, vel * 0.65, { breath: 0.14, dry: 0.72, wet: 0.58 });
     } else {
       playAcousticGuitar(ctx, bus, t, midi - 12, dur * 1.05, vel * 0.80, { dry: 0.86, wet: 0.34 });
       playGlockenspiel(ctx, bus, t, midi, dur, vel * 0.70);
@@ -887,14 +705,8 @@ function triggerCourseStinger(ctx, bus, noiseBuf, courseId, kind) {
     for (let i = 0; i < pal.roundChord.length; i += 1) {
       playNote(pal.roundChord[i], now + i * 0.075, 1.45, 0.72);
     }
-    if (id === 'maple') {
+    if (id === 'mall') {
       playFeltPianoCelesta(ctx, bus, now + 0.12, pal.roundChord, 1.65, 0.72, 0.42);
-    } else if (id === 'moab') {
-      playCanyonPad(ctx, bus, now + 0.05, pal.roundChord.slice(0, 3), 1.75, 0.70);
-    } else if (id === 'gargoyle') {
-      for (let i = 0; i < pal.roundChord.length; i += 1) {
-        playSlackKeyGuitar(ctx, bus, now + i * 0.02, pal.roundChord[i] - 12, 1.5, 0.62);
-      }
     } else {
       playRhodesChord(ctx, bus, now + 0.10, pal.roundChord, 1.65, 0.68);
     }
@@ -936,14 +748,8 @@ function triggerCourseStinger(ctx, bus, noiseBuf, courseId, kind) {
       playNote(pal.starWin[i], now + fanfareOffsets[i], isFinal ? 1.55 : 0.65, isFinal ? 0.86 : 0.74 + i * 0.02);
     }
     const resolveT = now + 0.50;
-    if (id === 'maple') {
+    if (id === 'mall') {
       playFeltPianoCelesta(ctx, bus, resolveT, pal.roundChord, 1.85, 0.76, 0.46);
-    } else if (id === 'moab') {
-      playCanyonPad(ctx, bus, resolveT - 0.10, pal.roundChord.slice(0, 3), 1.95, 0.74);
-    } else if (id === 'gargoyle') {
-      for (let i = 0; i < pal.roundChord.length; i += 1) {
-        playSlackKeyGuitar(ctx, bus, resolveT + i * 0.018, pal.roundChord[i] - 12, 1.65, 0.66);
-      }
     } else {
       playRhodesChord(ctx, bus, resolveT, pal.roundChord, 1.85, 0.72);
     }
@@ -956,26 +762,16 @@ function triggerCourseStinger(ctx, bus, noiseBuf, courseId, kind) {
 
 // Helper: chord definitions & space settings per course
 const COURSE_SPACE = {
-  pumpkin: { delayL: 0.21, delayR: 0.28, feedback: 0.28, dampFreq: 3100, wetReturn: 0.26, swing: 0.14 },
-  gargoyle: { delayL: 0.23, delayR: 0.31, feedback: 0.30, dampFreq: 3400, wetReturn: 0.28, swing: 0.15 },
-  maple: { delayL: 0.26, delayR: 0.36, feedback: 0.36, dampFreq: 2600, wetReturn: 0.34, swing: 0.06 },
-  moab: { delayL: 0.33, delayR: 0.45, feedback: 0.42, dampFreq: 2200, wetReturn: 0.38, swing: 0.10 },
-  echo: { delayL: 0.19, delayR: 0.27, feedback: 0.24, dampFreq: 3300, wetReturn: 0.24, swing: 0.12 },
-  milo: { delayL: 0.28, delayR: 0.39, feedback: 0.38, dampFreq: 2700, wetReturn: 0.36, swing: 0.03 },
-  turtle: { delayL: 0.22, delayR: 0.30, feedback: 0.26, dampFreq: 2400, wetReturn: 0.28, swing: 0.2 },
-  brook: { delayL: 0.36, delayR: 0.48, feedback: 0.46, dampFreq: 2000, wetReturn: 0.42, swing: 0.0 },
+  riverfront: { delayL: 0.22, delayR: 0.30, feedback: 0.26, dampFreq: 2400, wetReturn: 0.28, swing: 0.2 },
+  mall: { delayL: 0.31, delayR: 0.43, feedback: 0.42, dampFreq: 2600, wetReturn: 0.42, swing: 0.03 },
   menu: { delayL: 0.27, delayR: 0.37, feedback: 0.35, dampFreq: 2800, wetReturn: 0.34, swing: 0.08 },
 };
 
 const COURSE_AMBIENCE = {
-  pumpkin: { baseFreq: 420, windFreqSpan: 340, q: 1.6, baseGain: 0.012, surfRate: 0.11, surfDepth: 35, crickets: true },
-  gargoyle: { baseFreq: 320, windFreqSpan: 280, q: 1.3, baseGain: 0.024, surfRate: 0.14, surfDepth: 110, crickets: false },
-  maple: { baseFreq: 920, windFreqSpan: 420, q: 1.2, baseGain: 0.014, surfRate: 0.16, surfDepth: 90, crickets: false },
-  moab: { baseFreq: 270, windFreqSpan: 220, q: 3.1, baseGain: 0.016, surfRate: 0.09, surfDepth: 55, crickets: false },
-  echo: { baseFreq: 760, windFreqSpan: 380, q: 1.3, baseGain: 0.013, surfRate: 0.2, surfDepth: 70, crickets: false },
-  milo: { baseFreq: 520, windFreqSpan: 360, q: 1.4, baseGain: 0.018, surfRate: 0.08, surfDepth: 120, crickets: false },
-  turtle: { baseFreq: 380, windFreqSpan: 260, q: 1.7, baseGain: 0.011, surfRate: 0.1, surfDepth: 30, crickets: true },
-  brook: { baseFreq: 340, windFreqSpan: 300, q: 1.2, baseGain: 0.02, surfRate: 0.06, surfDepth: 140, crickets: false },
+  // City air off the river: a low, slow wash.
+  riverfront: { baseFreq: 300, windFreqSpan: 240, q: 1.4, baseGain: 0.014, surfRate: 0.07, surfDepth: 60, crickets: false },
+  // Indoors: only the hum of the air handling.
+  mall: { baseFreq: 170, windFreqSpan: 40, q: 1.1, baseGain: 0.006, surfRate: 0.04, surfDepth: 8, crickets: false },
   menu: { baseFreq: 380, windFreqSpan: 240, q: 1.5, baseGain: 0.008, surfRate: 0.10, surfDepth: 25, crickets: false },
 };
 
@@ -1094,58 +890,6 @@ const TIME_OF_DAY_TONE = {
   glow: { masterLP: 3400, wetReturn: 0.48, wetOffset: 0.20 },
 };
 
-// 1) PUMPKIN — "Sunlit Live Oaks" (D Major, 92 BPM, 16 bars)
-// A: Dmaj7 | Bm7 | Gmaj7 | A6
-// A': Dmaj7 | Bm7 | Gmaj7 | A6
-// B: Em7 | F#m7 | Gmaj7 | A7sus4
-// A: Dmaj7 | Bm7 | Gmaj7 | A6
-const PUMPKIN_CHORDS = [
-  // A (0-3)
-  { bass: 38, walk: 45, gtr: [50, 57, 61, 66, 69], pad: [50, 57, 61, 66] }, // Dmaj7
-  { bass: 47, walk: 42, gtr: [47, 54, 57, 62, 66], pad: [47, 54, 57, 62] }, // Bm7
-  { bass: 43, walk: 45, gtr: [43, 50, 54, 59, 62], pad: [43, 50, 54, 59] }, // Gmaj7
-  { bass: 45, walk: 40, gtr: [45, 52, 57, 61, 66], pad: [45, 52, 57, 61] }, // A6
-  // A' (4-7)
-  { bass: 38, walk: 45, gtr: [50, 57, 61, 66, 69], pad: [50, 57, 61, 66] },
-  { bass: 47, walk: 42, gtr: [47, 54, 57, 62, 66], pad: [47, 54, 57, 62] },
-  { bass: 43, walk: 45, gtr: [43, 50, 54, 59, 62], pad: [43, 50, 54, 59] },
-  { bass: 45, walk: 43, gtr: [45, 52, 57, 61, 66], pad: [45, 52, 57, 61] },
-  // B (8-11)
-  { bass: 40, walk: 47, gtr: [40, 47, 50, 55, 59], pad: [40, 47, 50, 55] }, // Em7
-  { bass: 42, walk: 49, gtr: [42, 49, 52, 57, 61], pad: [42, 49, 52, 57] }, // F#m7
-  { bass: 43, walk: 50, gtr: [43, 50, 54, 59, 66], pad: [43, 50, 54, 59] }, // Gmaj7
-  { bass: 45, walk: 40, gtr: [45, 52, 55, 62, 64], pad: [45, 52, 55, 62] }, // A7sus4
-  // A (12-15)
-  { bass: 38, walk: 45, gtr: [50, 57, 61, 66, 69], pad: [50, 57, 61, 66] },
-  { bass: 47, walk: 42, gtr: [47, 54, 57, 62, 66], pad: [47, 54, 57, 62] },
-  { bass: 43, walk: 45, gtr: [43, 50, 54, 59, 62], pad: [43, 50, 54, 59] },
-  { bass: 45, walk: 40, gtr: [45, 52, 57, 61, 66], pad: [45, 52, 57, 61] },
-];
-
-// Melody events: [bar, step, midi, durSteps, vel]
-const PUMPKIN_MELODY = [
-  // A
-  [0, 2, 74, 3, 0.72], [0, 6, 78, 3, 0.78], [0, 10, 81, 4, 0.82],
-  [1, 0, 78, 3, 0.76], [1, 4, 74, 3, 0.72], [1, 8, 71, 6, 0.75],
-  [2, 2, 71, 2, 0.70], [2, 4, 74, 3, 0.76], [2, 8, 78, 4, 0.80], [2, 12, 76, 3, 0.72],
-  [3, 0, 73, 6, 0.75], [3, 10, 76, 4, 0.70],
-  // A' (brighter sunlit rise)
-  [4, 2, 78, 3, 0.78], [4, 6, 81, 3, 0.84], [4, 10, 85, 4, 0.86],
-  [5, 0, 83, 3, 0.82], [5, 4, 81, 3, 0.78], [5, 8, 78, 6, 0.76],
-  [6, 2, 74, 2, 0.74], [6, 4, 78, 3, 0.80], [6, 8, 83, 4, 0.84], [6, 12, 81, 3, 0.76],
-  [7, 0, 78, 5, 0.78], [7, 8, 76, 6, 0.72],
-  // B (pastoral lift)
-  [8, 0, 79, 4, 0.82], [8, 6, 78, 3, 0.76], [8, 10, 76, 4, 0.78],
-  [9, 0, 81, 4, 0.84], [9, 6, 78, 4, 0.78], [9, 12, 76, 3, 0.74],
-  [10, 0, 83, 4, 0.86], [10, 6, 81, 3, 0.80], [10, 10, 78, 4, 0.82],
-  [11, 0, 76, 6, 0.78], [11, 8, 74, 4, 0.74], [11, 13, 73, 3, 0.70],
-  // A (warm return)
-  [12, 2, 74, 3, 0.74], [12, 6, 78, 3, 0.80], [12, 10, 81, 4, 0.82],
-  [13, 0, 78, 3, 0.76], [13, 4, 74, 3, 0.72], [13, 8, 71, 6, 0.74],
-  [14, 2, 74, 3, 0.75], [14, 6, 76, 3, 0.78], [14, 10, 78, 4, 0.80],
-  [15, 0, 76, 4, 0.76], [15, 6, 74, 8, 0.78],
-];
-
 function indexMelody(entries) {
   const bySlot = new Array(TOTAL_STEPS);
   for (let i = 0; i < entries.length; i += 1) {
@@ -1161,415 +905,7 @@ function indexMelody(entries) {
   return bySlot;
 }
 
-const PUMPKIN_MELODY_MAP = indexMelody(PUMPKIN_MELODY);
-const PUMPKIN_PICK_MAP = {
-  0: [0, 0.75, 4.5],
-  2: [2, 0.58, 3.0],
-  4: [1, 0.65, 3.5],
-  6: [3, 0.68, 3.2],
-  8: [0, 0.70, 4.0],
-  10: [4, 0.72, 3.5],
-  12: [2, 0.62, 3.0],
-  14: [3, 0.60, 2.5],
-};
-const PUMPKIN_FLUTE_OPTS = {
-  breath: 0.05,
-  vibRate: 5.2,
-  vibDepth: 0.0045,
-  warmth: 0.10,
-  dry: 0.78,
-  wet: 0.42,
-};
-
-function schedulePumpkinStep(ctx, bus, noiseBuf, bar, step, t, stepDur) {
-  const ch = PUMPKIN_CHORDS[bar];
-  const isB = bar >= 8 && bar < 12;
-
-  // Fingerpicked Travis acoustic guitar pattern
-  const pick = PUMPKIN_PICK_MAP[step];
-  if (pick) {
-    const midi = ch.gtr[pick[0] % ch.gtr.length];
-    playAcousticGuitar(ctx, bus, t, midi, stepDur * pick[2], pick[1], { dry: 0.88, wet: 0.28 });
-  }
-
-  // Warm Rhodes electric piano chords
-  if (step === 0) {
-    playRhodesChord(ctx, bus, t, ch.pad, stepDur * 9.5, isB ? 0.66 : 0.54);
-  } else if (step === 10) {
-    playRhodesChord(ctx, bus, t, ch.pad, stepDur * 5.5, isB ? 0.52 : 0.42);
-  }
-
-  // Upright plucked bass
-  if (step === 0) {
-    playBass(ctx, bus, t, ch.bass, stepDur * 6.5, 0.78, 'upright');
-  } else if (step === 8) {
-    playBass(ctx, bus, t, ch.walk, stepDur * 5.0, 0.68, 'upright');
-  } else if (step === 14) {
-    const nextBass = PUMPKIN_CHORDS[(bar + 1) % TOTAL_BARS].bass;
-    const approach = nextBass > ch.walk ? nextBass - 1 : nextBass + 2;
-    playBass(ctx, bus, t, approach, stepDur * 2.2, 0.56, 'upright');
-  }
-
-  // Light brushed shaker + wood-rim groove
-  if (step % 2 === 0) {
-    const accent = step % 4 === 0 ? 0.55 : 0.34;
-    playShaker(ctx, bus, noiseBuf, t, accent, 5800);
-  }
-  if (step === 4 || step === 12) {
-    playWoodRim(ctx, bus, t, 0.44, 720);
-  }
-
-  // Sunny pastoral whistling/soft-flute melody (O(1) slot lookup)
-  const notes = PUMPKIN_MELODY_MAP[bar * STEPS_PER_BAR + step];
-  if (notes) {
-    for (let i = 0; i < notes.length; i += 1) {
-      const m = notes[i];
-      playFluteLead(ctx, bus, noiseBuf, t, m[2], stepDur * m[3], m[4], PUMPKIN_FLUTE_OPTS);
-    }
-  }
-}
-
-// 2) GARGOYLE — "Tradewind Canopy" (F Major / Lydian, 96 BPM, 16 bars)
-// A: Fmaj7 | Cmaj7 | Dm7 | Bbmaj7
-// A': Fmaj7 | Cmaj7 | Dm7 | Bbmaj7
-// B: Gm7 | Am7 | Bbmaj7 | C9sus4
-// A: Fmaj7 | Cmaj7 | Dm7 | Bbmaj7
-const GARGOYLE_CHORDS = [
-  // A (0-3)
-  { bass: 41, fifth: 48, uke: [53, 57, 60, 64] }, // Fmaj7
-  { bass: 48, fifth: 43, uke: [52, 55, 59, 64] }, // Cmaj7
-  { bass: 50, fifth: 45, uke: [53, 57, 60, 62] }, // Dm7
-  { bass: 46, fifth: 41, uke: [53, 57, 58, 62] }, // Bbmaj7
-  // A' (4-7)
-  { bass: 41, fifth: 48, uke: [53, 57, 60, 64] },
-  { bass: 48, fifth: 43, uke: [52, 55, 59, 64] },
-  { bass: 50, fifth: 45, uke: [53, 57, 60, 62] },
-  { bass: 46, fifth: 41, uke: [53, 57, 58, 62] },
-  // B (8-11)
-  { bass: 43, fifth: 50, uke: [53, 55, 58, 62] }, // Gm7
-  { bass: 45, fifth: 52, uke: [55, 57, 60, 64] }, // Am7
-  { bass: 46, fifth: 41, uke: [53, 57, 58, 62] }, // Bbmaj7
-  { bass: 48, fifth: 43, uke: [53, 58, 60, 62] }, // C9sus4
-  // A (12-15)
-  { bass: 41, fifth: 48, uke: [53, 57, 60, 64] },
-  { bass: 48, fifth: 43, uke: [52, 55, 59, 64] },
-  { bass: 50, fifth: 45, uke: [53, 57, 60, 62] },
-  { bass: 46, fifth: 41, uke: [53, 57, 58, 62] },
-];
-
-const GARGOYLE_MELODY = [
-  // A (playful island marimba & steel-pan)
-  [0, 0, 77, 2.5, 0.80], [0, 3, 81, 2.5, 0.76], [0, 6, 84, 3, 0.84], [0, 10, 81, 2.5, 0.74], [0, 14, 79, 2, 0.72],
-  [1, 0, 76, 3, 0.78], [1, 4, 79, 2.5, 0.76], [1, 8, 83, 3.5, 0.82], [1, 12, 79, 3, 0.72],
-  [2, 0, 77, 2.5, 0.78], [2, 3, 74, 2.5, 0.74], [2, 6, 81, 3.5, 0.82], [2, 10, 79, 2.5, 0.74], [2, 14, 77, 2, 0.72],
-  [3, 0, 74, 4, 0.78], [3, 6, 77, 3, 0.76], [3, 10, 79, 4, 0.74],
-  // A' (Lydian B-natural sparkle + high pan)
-  [4, 0, 81, 2.5, 0.82], [4, 3, 84, 2.5, 0.84], [4, 6, 88, 3, 0.86], [4, 10, 84, 2.5, 0.78], [4, 14, 83, 2, 0.76],
-  [5, 0, 83, 3, 0.82], [5, 4, 84, 2.5, 0.80], [5, 8, 88, 3.5, 0.86], [5, 12, 84, 3, 0.76],
-  [6, 0, 81, 2.5, 0.80], [6, 3, 79, 2.5, 0.76], [6, 6, 84, 3.5, 0.84], [6, 10, 81, 2.5, 0.76], [6, 14, 79, 2, 0.74],
-  [7, 0, 77, 4, 0.80], [7, 6, 81, 3, 0.78], [7, 10, 79, 4, 0.76],
-  // B (tradewind lift)
-  [8, 0, 79, 3, 0.80], [8, 4, 82, 2.5, 0.82], [8, 8, 86, 3.5, 0.85], [8, 12, 82, 3, 0.76],
-  [9, 0, 81, 3, 0.82], [9, 4, 84, 2.5, 0.84], [9, 8, 88, 3.5, 0.86], [9, 12, 84, 3, 0.78],
-  [10, 0, 86, 3, 0.86], [10, 4, 84, 2.5, 0.82], [10, 8, 81, 3.5, 0.80], [10, 12, 77, 3, 0.76],
-  [11, 0, 79, 4, 0.82], [11, 6, 82, 3, 0.80], [11, 10, 81, 2.5, 0.76], [11, 14, 79, 2, 0.74],
-  // A (return)
-  [12, 0, 77, 2.5, 0.80], [12, 3, 81, 2.5, 0.76], [12, 6, 84, 3, 0.84], [12, 10, 81, 2.5, 0.74], [12, 14, 79, 2, 0.72],
-  [13, 0, 76, 3, 0.78], [13, 4, 79, 2.5, 0.76], [13, 8, 83, 3.5, 0.82], [13, 12, 79, 3, 0.72],
-  [14, 0, 77, 2.5, 0.78], [14, 3, 74, 2.5, 0.74], [14, 6, 81, 3.5, 0.82], [14, 10, 79, 2.5, 0.74], [14, 14, 77, 2, 0.72],
-  [15, 0, 77, 5, 0.80], [15, 8, 76, 4, 0.74], [15, 13, 74, 3, 0.70],
-];
-
-const GARGOYLE_MELODY_MAP = indexMelody(GARGOYLE_MELODY);
-const GARGOYLE_STRUM_SPEC = {
-  0: { dir: 1, vel: 0.68, dur: 3.5 },
-  4: { dir: 1, vel: 0.52, dur: 2.0 },
-  6: { dir: -1, vel: 0.62, dur: 3.5 },
-  10: { dir: -1, vel: 0.58, dur: 2.2 },
-  12: { dir: 1, vel: 0.60, dur: 2.2 },
-  14: { dir: -1, vel: 0.50, dur: 2.0 },
-};
-const GARGOYLE_UKE_OPTS = { dry: 0.84, wet: 0.34 };
-
-function scheduleGargoyleStep(ctx, bus, noiseBuf, bar, step, t, stepDur) {
-  const ch = GARGOYLE_CHORDS[bar];
-  const isAPrime = bar >= 4 && bar < 8;
-
-  // Syncopated Hawaiian slack-key / ukulele island strum: D - D U - U D U
-  const spec = GARGOYLE_STRUM_SPEC[step];
-  if (spec) {
-    const uke = ch.uke;
-    const n = uke.length;
-    const noteDur = stepDur * spec.dur;
-    const noteVel = spec.vel * 0.85;
-    for (let i = 0; i < n; i += 1) {
-      const midi = spec.dir === 1 ? uke[i] : uke[n - 1 - i];
-      playSlackKeyGuitar(ctx, bus, t + i * 0.013, midi, noteDur, noteVel, GARGOYLE_UKE_OPTS);
-    }
-  }
-
-  // Smooth deep island bass
-  if (step === 0) {
-    playBass(ctx, bus, t, ch.bass, stepDur * 5.2, 0.82, 'island');
-  } else if (step === 6) {
-    playBass(ctx, bus, t, ch.fifth, stepDur * 2.5, 0.66, 'island');
-  } else if (step === 8) {
-    playBass(ctx, bus, t, ch.bass, stepDur * 4.5, 0.74, 'island');
-  } else if (step === 14) {
-    playBass(ctx, bus, t, ch.fifth, stepDur * 2.2, 0.62, 'island');
-  }
-
-  // Subtle marimba counter-ostinato in A' and B
-  if ((isAPrime || (bar >= 8 && bar < 12)) && (step === 2 || step === 10)) {
-    const ostMidi = ch.uke[step === 2 ? 1 : 3] + 12;
-    playMarimba(ctx, bus, t, ostMidi, stepDur * 2.2, 0.42, 0.10);
-  }
-
-  // Bamboo clave & gentle surf-brushed shaker
-  const isClave = bar % 2 === 0 ? (step === 0 || step === 6 || step === 12) : (step === 4 || step === 10);
-  if (isClave) {
-    playWoodRim(ctx, bus, t, 0.50, 1180);
-  }
-  if (step % 2 === 0) {
-    playShaker(ctx, bus, noiseBuf, t, step % 4 === 2 ? 0.48 : 0.30, 6800);
-  }
-
-  // Marimba & steel-pan melody (O(1) slot lookup)
-  const notes = GARGOYLE_MELODY_MAP[bar * STEPS_PER_BAR + step];
-  if (notes) {
-    for (let i = 0; i < notes.length; i += 1) {
-      const m = notes[i];
-      playMarimba(ctx, bus, t, m[2], stepDur * m[3], m[4], isAPrime ? 0.42 : 0.24);
-    }
-  }
-}
-
-// 3) MAPLE — "October Gold" (A Minor / C Major, 84 BPM, 16 bars)
-// A: Am9 | Fmaj7 | Cmaj7 | G6
-// A': Am9 | Fmaj7 | Cmaj7 | G6
-// B: Dm9 | Am7 | Fmaj7 | E7sus4
-// A: Am9 | Fmaj7 | Cmaj7 | G6
-const MAPLE_CHORDS = [
-  // A (0-3)
-  { bass: 45, pass: 43, harp: [57, 60, 64, 67, 71, 64, 60, 67], felt: [57, 60, 64, 71] }, // Am9
-  { bass: 41, pass: 43, harp: [53, 57, 60, 64, 69, 64, 60, 57], felt: [53, 57, 60, 64] }, // Fmaj7
-  { bass: 48, pass: 47, harp: [55, 60, 64, 67, 71, 67, 64, 60], felt: [55, 60, 64, 71] }, // Cmaj7
-  { bass: 43, pass: 45, harp: [55, 59, 62, 64, 67, 64, 62, 59], felt: [55, 59, 62, 64] }, // G6
-  // A' (4-7)
-  { bass: 45, pass: 43, harp: [57, 60, 64, 67, 71, 64, 60, 67], felt: [57, 60, 64, 71] },
-  { bass: 41, pass: 43, harp: [53, 57, 60, 64, 69, 64, 60, 57], felt: [53, 57, 60, 64] },
-  { bass: 48, pass: 47, harp: [55, 60, 64, 67, 71, 67, 64, 60], felt: [55, 60, 64, 71] },
-  { bass: 43, pass: 40, harp: [55, 59, 62, 64, 67, 64, 62, 59], felt: [55, 59, 62, 64] },
-  // B (8-11)
-  { bass: 38, pass: 40, harp: [50, 53, 57, 60, 64, 60, 57, 53], felt: [50, 53, 57, 64] }, // Dm9
-  { bass: 45, pass: 43, harp: [57, 60, 64, 67, 72, 67, 64, 60], felt: [57, 60, 64, 67] }, // Am7
-  { bass: 41, pass: 40, harp: [53, 57, 60, 64, 69, 64, 60, 57], felt: [53, 57, 60, 64] }, // Fmaj7
-  { bass: 40, pass: 43, harp: [52, 57, 59, 62, 64, 62, 59, 57], felt: [52, 57, 59, 64] }, // E7sus4
-  // A (12-15)
-  { bass: 45, pass: 43, harp: [57, 60, 64, 67, 71, 64, 60, 67], felt: [57, 60, 64, 71] },
-  { bass: 41, pass: 43, harp: [53, 57, 60, 64, 69, 64, 60, 57], felt: [53, 57, 60, 64] },
-  { bass: 48, pass: 47, harp: [55, 60, 64, 67, 71, 67, 64, 60], felt: [55, 60, 64, 71] },
-  { bass: 43, pass: 45, harp: [55, 59, 62, 64, 67, 64, 62, 59], felt: [55, 59, 62, 64] },
-];
-
-const MAPLE_MELODY = [
-  // A (wistful autumn chamber)
-  [0, 0, 76, 6, 0.72], [0, 8, 72, 4, 0.68], [0, 12, 71, 4, 0.66],
-  [1, 0, 69, 6, 0.70], [1, 8, 72, 4, 0.72], [1, 12, 76, 4, 0.74],
-  [2, 0, 79, 6, 0.78], [2, 8, 76, 4, 0.74], [2, 12, 74, 4, 0.70],
-  [3, 0, 71, 8, 0.72], [3, 10, 74, 4, 0.68],
-  // A' (luminous upper chamber phrase)
-  [4, 0, 81, 6, 0.78], [4, 8, 79, 4, 0.74], [4, 12, 76, 4, 0.72],
-  [5, 0, 77, 6, 0.76], [5, 8, 76, 4, 0.74], [5, 12, 72, 4, 0.70],
-  [6, 0, 83, 6, 0.80], [6, 8, 79, 4, 0.76], [6, 12, 76, 4, 0.72],
-  [7, 0, 74, 10, 0.74],
-  // B (bittersweet reflective bridge)
-  [8, 0, 77, 6, 0.78], [8, 8, 76, 4, 0.74], [8, 12, 74, 4, 0.72],
-  [9, 0, 76, 6, 0.76], [9, 8, 72, 6, 0.72],
-  [10, 0, 77, 4, 0.78], [10, 6, 79, 4, 0.80], [10, 10, 81, 6, 0.82],
-  [11, 0, 76, 8, 0.76], [11, 10, 74, 4, 0.70],
-  // A (nostalgic return)
-  [12, 0, 76, 6, 0.74], [12, 8, 72, 4, 0.70], [12, 12, 71, 4, 0.68],
-  [13, 0, 69, 6, 0.72], [13, 8, 72, 4, 0.72], [13, 12, 74, 4, 0.74],
-  [14, 0, 76, 6, 0.76], [14, 8, 74, 4, 0.72], [14, 12, 71, 4, 0.68],
-  [15, 0, 69, 12, 0.72],
-];
-
-const MAPLE_MELODY_MAP = indexMelody(MAPLE_MELODY);
-const MAPLE_FLUTE_OPTS = {
-  breath: 0.06,
-  vibRate: 4.8,
-  vibDepth: 0.005,
-  warmth: 0.14,
-  dry: 0.72,
-  wet: 0.54,
-};
-
-function scheduleMapleStep(ctx, bus, noiseBuf, bar, step, t, stepDur) {
-  const ch = MAPLE_CHORDS[bar];
-  const isAPrime = bar >= 4 && bar < 8;
-
-  // Delicate nylon-harp flowing 8th-note arpeggios
-  if (step % 2 === 0) {
-    const idx = step / 2;
-    const midi = ch.harp[idx % ch.harp.length];
-    const vel = idx === 0 ? 0.64 : idx === 4 ? 0.58 : 0.46;
-    playNylonHarp(ctx, bus, t, midi, stepDur * 4.5, vel);
-  }
-
-  // Felt electric-piano & celesta bell chords
-  if (step === 0) {
-    playFeltPianoCelesta(ctx, bus, t, ch.felt, stepDur * 10.5, 0.62, isAPrime ? 0.34 : 0.22);
-  } else if (step === 8) {
-    // High shimmering celesta bell touch
-    playFeltPianoCelesta(ctx, bus, t, [ch.felt[2] + 12, ch.felt[3] + 12], stepDur * 6.0, 0.36, 0.45);
-  }
-
-  // Warm bowed cello sustained bass
-  if (step === 0) {
-    playBass(ctx, bus, t, ch.bass, stepDur * 11.5, 0.76, 'cello');
-  } else if (step === 12) {
-    playBass(ctx, bus, t, ch.pass, stepDur * 4.2, 0.62, 'cello');
-  }
-
-  // Soft autumn brush pulse
-  if (step === 4 || step === 12) {
-    playBrushPulse(ctx, bus, noiseBuf, t, 0.58);
-  }
-
-  // Wistful nostalgic autumn melody (O(1) slot lookup)
-  const notes = MAPLE_MELODY_MAP[bar * STEPS_PER_BAR + step];
-  if (notes) {
-    for (let i = 0; i < notes.length; i += 1) {
-      const m = notes[i];
-      playFluteLead(ctx, bus, noiseBuf, t, m[2], stepDur * m[3], m[4], MAPLE_FLUTE_OPTS);
-    }
-  }
-}
-
-// 4) MOAB — "Red Rock Horizon" (D Dorian / Mixolydian, 80 BPM, 16 bars)
-// A: Dm7 | Cmaj7 | G/B | Am7
-// A': Dm7 | Cmaj7 | G/B | Am7
-// B: Bbmaj7 | C | Dm9 | A7sus4
-// A: Dm7 | Cmaj7 | G/B | Am7
-const MOAB_CHORDS = [
-  // A (0-3)
-  { bass: 38, gtr: [50, 57, 60, 62, 69], slideIdx: 2, slideFrom: 58, pad: [50, 57, 62] }, // Dm7
-  { bass: 36, gtr: [48, 55, 59, 64, 67], slideIdx: 3, slideFrom: 62, pad: [48, 55, 64] }, // Cmaj7
-  { bass: 47, gtr: [47, 55, 59, 62, 67], slideIdx: 2, slideFrom: 57, pad: [47, 55, 62] }, // G/B
-  { bass: 45, gtr: [45, 52, 55, 60, 64], slideIdx: 3, slideFrom: 58, pad: [45, 52, 60] }, // Am7
-  // A' (4-7)
-  { bass: 38, gtr: [50, 57, 60, 62, 69], slideIdx: 2, slideFrom: 58, pad: [50, 57, 62] },
-  { bass: 36, gtr: [48, 55, 59, 64, 67], slideIdx: 3, slideFrom: 62, pad: [48, 55, 64] },
-  { bass: 47, gtr: [47, 55, 59, 62, 67], slideIdx: 2, slideFrom: 57, pad: [47, 55, 62] },
-  { bass: 45, gtr: [45, 52, 55, 60, 64], slideIdx: 3, slideFrom: 58, pad: [45, 52, 60] },
-  // B (8-11)
-  { bass: 46, gtr: [46, 53, 57, 62, 65], slideIdx: 3, slideFrom: 60, pad: [46, 53, 62] }, // Bbmaj7
-  { bass: 48, gtr: [48, 55, 60, 64, 67], slideIdx: 3, slideFrom: 62, pad: [48, 55, 64] }, // C
-  { bass: 38, gtr: [50, 57, 60, 64, 69], slideIdx: 3, slideFrom: 62, pad: [50, 57, 64] }, // Dm9
-  { bass: 45, gtr: [45, 52, 57, 62, 64], slideIdx: 3, slideFrom: 60, pad: [45, 52, 62] }, // A7sus4
-  // A (12-15)
-  { bass: 38, gtr: [50, 57, 60, 62, 69], slideIdx: 2, slideFrom: 58, pad: [50, 57, 62] },
-  { bass: 36, gtr: [48, 55, 59, 64, 67], slideIdx: 3, slideFrom: 62, pad: [48, 55, 64] },
-  { bass: 47, gtr: [47, 55, 59, 62, 67], slideIdx: 2, slideFrom: 57, pad: [47, 55, 62] },
-  { bass: 45, gtr: [45, 52, 55, 60, 64], slideIdx: 3, slideFrom: 58, pad: [45, 52, 60] },
-];
-
-const MOAB_MELODY = [
-  // A (spacious breathy desert flute, D Dorian)
-  [0, 2, 74, 5, 0.74], [0, 8, 77, 4, 0.78], [0, 12, 79, 4, 0.76],
-  [1, 0, 76, 8, 0.74], [1, 10, 74, 4, 0.70],
-  [2, 2, 79, 5, 0.80], [2, 8, 81, 4, 0.82], [2, 12, 79, 4, 0.76],
-  [3, 0, 76, 6, 0.74], [3, 8, 74, 6, 0.72],
-  // A' (soaring high canyon flute)
-  [4, 2, 81, 5, 0.82], [4, 8, 84, 4, 0.84], [4, 12, 86, 4, 0.86],
-  [5, 0, 84, 6, 0.82], [5, 8, 81, 6, 0.78],
-  [6, 2, 79, 4, 0.78], [6, 6, 81, 4, 0.82], [6, 10, 83, 6, 0.84],
-  [7, 0, 81, 10, 0.80],
-  // B (cinematic red-rock horizon)
-  [8, 0, 77, 6, 0.80], [8, 8, 81, 6, 0.82],
-  [9, 0, 79, 6, 0.82], [9, 8, 84, 6, 0.86],
-  [10, 0, 86, 6, 0.88], [10, 8, 81, 4, 0.82], [10, 12, 79, 4, 0.78],
-  [11, 0, 76, 8, 0.78], [11, 10, 74, 4, 0.72],
-  // A (dusk return)
-  [12, 2, 74, 5, 0.74], [12, 8, 77, 4, 0.78], [12, 12, 79, 4, 0.76],
-  [13, 0, 76, 8, 0.74],
-  [14, 2, 79, 5, 0.78], [14, 8, 77, 4, 0.76], [14, 12, 76, 4, 0.72],
-  [15, 0, 74, 12, 0.76],
-];
-
-const MOAB_MELODY_MAP = indexMelody(MOAB_MELODY);
-
-function scheduleMoabStep(ctx, bus, noiseBuf, bar, step, t, stepDur) {
-  const ch = MOAB_CHORDS[bar];
-  const isB = bar >= 8 && bar < 12;
-
-  // Resonant canyon-echo western/acoustic guitar with open fifths & slide accents
-  if (step === 0) {
-    // Open fifth resonance
-    playAcousticGuitar(ctx, bus, t, ch.gtr[0], stepDur * 7.0, 0.76, { dry: 0.78, wet: 0.50, brightness: 4.4 });
-    playAcousticGuitar(ctx, bus, t + 0.018, ch.gtr[1], stepDur * 6.5, 0.68, { dry: 0.78, wet: 0.50, brightness: 4.4 });
-  } else if (step === 4) {
-    playAcousticGuitar(ctx, bus, t, ch.gtr[2], stepDur * 4.5, 0.64, { dry: 0.76, wet: 0.52 });
-  } else if (step === 6) {
-    // Subtle western pitch-bend slide accent
-    playAcousticGuitar(ctx, bus, t, ch.gtr[ch.slideIdx], stepDur * 5.0, 0.72, {
-      slideFromMidi: ch.slideFrom,
-      dry: 0.74,
-      wet: 0.56,
-      brightness: 5.5,
-    });
-  } else if (step === 10) {
-    playAcousticGuitar(ctx, bus, t, ch.gtr[4], stepDur * 4.5, 0.66, { dry: 0.76, wet: 0.54 });
-  } else if (step === 14) {
-    playAcousticGuitar(ctx, bus, t, ch.gtr[1], stepDur * 3.0, 0.56, { dry: 0.78, wet: 0.48 });
-  }
-
-  // Warm shimmering canyon pad
-  if (step === 0 && (bar % 2 === 0 || isB)) {
-    playCanyonPad(ctx, bus, t, ch.pad, stepDur * (isB ? 15.5 : 28.0), isB ? 0.62 : 0.44);
-  }
-
-  // Deep canyon bass
-  if (step === 0) {
-    playBass(ctx, bus, t, ch.bass, stepDur * 10.0, 0.80, 'canyon');
-  } else if (step === 10) {
-    playBass(ctx, bus, t, ch.bass + 7, stepDur * 5.0, 0.62, 'canyon');
-  }
-
-  // Earthy canyon tom & dry desert shaker heartbeat
-  if (step === 0) {
-    playCanyonTom(ctx, bus, t, 0.78, 84);
-  } else if (step === 6) {
-    playCanyonTom(ctx, bus, t, 0.56, 98);
-  } else if (step === 10) {
-    playCanyonTom(ctx, bus, t, 0.64, 84);
-  } else if (step === 12) {
-    playCanyonTom(ctx, bus, t, 0.46, 126);
-  }
-  if (step % 2 === 0) {
-    playShaker(ctx, bus, noiseBuf, t, step % 4 === 0 ? 0.50 : 0.30, 5200);
-  }
-
-  // Breathy desert flute melody with gentle vibrato (O(1) slot lookup)
-  const notes = MOAB_MELODY_MAP[bar * STEPS_PER_BAR + step];
-  if (notes) {
-    for (let i = 0; i < notes.length; i += 1) {
-      const m = notes[i];
-      playFluteLead(ctx, bus, noiseBuf, t, m[2], stepDur * m[3], m[4], {
-        slideFromMidi: m[2] - 2,
-        breath: 0.16,
-        vibRate: 4.5,
-        vibDepth: 0.0065,
-        warmth: 0.18,
-        dry: 0.68,
-        wet: 0.62,
-      });
-    }
-  }
-}
-
-// 5) MENU — "Golden Fairway" (G Major, 78 BPM, 16 bars: Warm Acoustic Prelude)
+// MENU — "Golden Fairway" (G Major, 78 BPM, 16 bars: Warm Acoustic Prelude)
 // A: Gmaj7 | Em9 | Cmaj9 | D6/9
 // A': Gmaj7 | Em9 | Cmaj9 | D6/9
 // B: Am9 | Bm7 | Cmaj9 | D9sus4
@@ -1668,7 +1004,7 @@ function scheduleMenuStep(ctx, bus, noiseBuf, bar, step, t, stepDur) {
   }
 }
 
-// 6-9) Regional course songs. Each is A A' B A over 16 bars, built from a
+// Course songs. Each is A A' B A over 16 bars, built from a
 // four-bar A progression, a four-bar B progression and a melody motif for each.
 function buildSong(progA, progB, motifA, motifB, liftA = 0) {
   const chords = [...progA, ...progA, ...progB, ...progA];
@@ -1692,66 +1028,9 @@ function playMelodyStep(melodyMap, bar, step, fn) {
   }
 }
 
-// ECHO VALLEY — "Creekstone Ramble" (G major, 90 BPM): Travis-picked guitar,
-// upright bass, shaker, glockenspiel and harp doubling the tune.
-const ECHO_SONG = buildSong(
-  [
-    { bass: 43, walk: 47, gtr: [55, 59, 62, 67, 71] }, // G
-    { bass: 48, walk: 43, gtr: [55, 60, 64, 67, 72] }, // C
-    { bass: 40, walk: 43, gtr: [52, 55, 59, 64, 67] }, // Em
-    { bass: 38, walk: 42, gtr: [50, 54, 57, 62, 66] }, // D
-  ],
-  [
-    { bass: 40, walk: 47, gtr: [52, 55, 59, 64, 67] }, // Em
-    { bass: 48, walk: 45, gtr: [55, 60, 64, 67, 72] }, // C
-    { bass: 43, walk: 47, gtr: [55, 59, 62, 67, 71] }, // G
-    { bass: 38, walk: 45, gtr: [50, 55, 57, 60, 62] }, // D7sus
-  ],
-  [
-    [0, 0, 74, 4], [0, 4, 71, 2], [0, 6, 74, 2], [0, 8, 76, 6],
-    [1, 0, 76, 4], [1, 4, 72, 4], [1, 8, 71, 6],
-    [2, 0, 71, 4], [2, 4, 67, 2], [2, 6, 71, 2], [2, 8, 74, 6],
-    [3, 0, 72, 4], [3, 4, 69, 4], [3, 8, 66, 6],
-  ],
-  [
-    [0, 0, 71, 6], [0, 8, 67, 4], [0, 12, 71, 4],
-    [1, 0, 72, 6], [1, 8, 76, 6],
-    [2, 0, 74, 4], [2, 4, 79, 4], [2, 8, 78, 4], [2, 12, 76, 4],
-    [3, 0, 74, 12],
-  ]
-);
-
-const ECHO_PICK_MAP = {
-  0: [0, 0.74, 4],
-  2: [3, 0.52, 2.5],
-  4: [1, 0.62, 3],
-  6: [4, 0.56, 2.5],
-  8: [0, 0.68, 4],
-  10: [3, 0.54, 2.5],
-  12: [2, 0.6, 3],
-  14: [4, 0.5, 2],
-};
-const ECHO_GTR_OPTS = { dry: 0.9, wet: 0.24 };
-
-function scheduleEchoStep(ctx, bus, noiseBuf, bar, step, t, stepDur) {
-  const ch = ECHO_SONG.chords[bar];
-  const pick = ECHO_PICK_MAP[step];
-  if (pick) {
-    playAcousticGuitar(ctx, bus, t, ch.gtr[pick[0]], stepDur * pick[2], pick[1], ECHO_GTR_OPTS);
-  }
-  if (step === 0) playBass(ctx, bus, t, ch.bass, stepDur * 6, 0.76, 'upright');
-  else if (step === 8) playBass(ctx, bus, t, ch.walk, stepDur * 5, 0.64, 'upright');
-  if (step % 2 === 0) playShaker(ctx, bus, noiseBuf, t, step % 4 === 0 ? 0.5 : 0.3, 6400);
-  if (step === 4 || step === 12) playWoodRim(ctx, bus, t, 0.4, 760);
-  playMelodyStep(ECHO_SONG.melody, bar, step, (midi, d, vel) => {
-    playGlockenspiel(ctx, bus, t, midi + 12, stepDur * d, vel * 0.42);
-    playNylonHarp(ctx, bus, t, midi, stepDur * d, vel * 0.7);
-  });
-}
-
-// MILO MCIVER — "Fir Line" (D major, 76 BPM): felt piano, harp arpeggios,
-// cello and a breathy flute over wide reverb.
-const MILO_SONG = buildSong(
+// THE MALL — "Upper Level" (D major, 76 BPM): felt piano, harp arpeggios,
+// cello and a breathy flute, like the music under a skylight.
+const MALL_SONG = buildSong(
   [
     { bass: 38, harp: [50, 57, 62, 66, 69, 66, 62, 57] }, // D
     { bass: 35, harp: [47, 54, 59, 62, 66, 62, 59, 54] }, // Bm
@@ -1778,8 +1057,8 @@ const MILO_SONG = buildSong(
   ]
 );
 
-function scheduleMiloStep(ctx, bus, noiseBuf, bar, step, t, stepDur) {
-  const ch = MILO_SONG.chords[bar];
+function scheduleMallStep(ctx, bus, noiseBuf, bar, step, t, stepDur) {
+  const ch = MALL_SONG.chords[bar];
   if (step % 2 === 0) {
     const idx = step / 2;
     playNylonHarp(ctx, bus, t, ch.harp[idx], stepDur * 4, idx === 0 ? 0.6 : 0.42);
@@ -1789,16 +1068,16 @@ function scheduleMiloStep(ctx, bus, noiseBuf, bar, step, t, stepDur) {
     playBass(ctx, bus, t, ch.bass, stepDur * 12, 0.72, 'cello');
   }
   if (step === 8 && bar % 2 === 1) playBrushPulse(ctx, bus, noiseBuf, t, 0.4);
-  playMelodyStep(MILO_SONG.melody, bar, step, (midi, d, vel) => {
+  playMelodyStep(MALL_SONG.melody, bar, step, (midi, d, vel) => {
     playFluteLead(ctx, bus, noiseBuf, t, midi, stepDur * d, vel, {
       breath: 0.09, vibRate: 4.6, vibDepth: 0.005, warmth: 0.12, dry: 0.66, wet: 0.6,
     });
   });
 }
 
-// TURTLE BAYOU — "Spanish Moss Shuffle" (F blues, 84 BPM, heavy swing):
+// QUEEN CITY RIVERFRONT — "Riverfront Shuffle" (F blues, 84 BPM, heavy swing):
 // Rhodes, walking upright bass, brushes and a slack-key slide lead.
-const TURTLE_SONG = buildSong(
+const RIVERFRONT_SONG = buildSong(
   [
     { bass: [41, 45, 48, 50], keys: [57, 60, 63, 65] }, // F7
     { bass: [46, 50, 53, 51], keys: [56, 58, 62, 65] }, // Bb7
@@ -1825,74 +1104,20 @@ const TURTLE_SONG = buildSong(
   ]
 );
 
-function scheduleTurtleStep(ctx, bus, noiseBuf, bar, step, t, stepDur) {
-  const ch = TURTLE_SONG.chords[bar];
+function scheduleRiverfrontStep(ctx, bus, noiseBuf, bar, step, t, stepDur) {
+  const ch = RIVERFRONT_SONG.chords[bar];
   if (step % 4 === 0) playBass(ctx, bus, t, ch.bass[step / 4], stepDur * 3.6, step === 0 ? 0.78 : 0.64, 'upright');
   if (step === 2 || step === 10) playRhodesChord(ctx, bus, t, ch.keys, stepDur * 3, step === 2 ? 0.5 : 0.42);
   if (step === 4 || step === 12) playBrushPulse(ctx, bus, noiseBuf, t, 0.56);
   if (step % 4 === 2) playShaker(ctx, bus, noiseBuf, t, 0.26, 4800);
-  playMelodyStep(TURTLE_SONG.melody, bar, step, (midi, d, vel) => {
+  playMelodyStep(RIVERFRONT_SONG.melody, bar, step, (midi, d, vel) => {
     playSlackKeyGuitar(ctx, bus, t, midi - 12, stepDur * d, vel * 0.82);
   });
 }
 
-// BROOKTRAILS — "Redwood Hush" (E minor, 70 BPM): canyon pad, slow harp,
-// cello, distant tom and a low flute in a long hall.
-const BROOK_SONG = buildSong(
-  [
-    { bass: 40, harp: [52, 59, 64, 67, 71, 67, 64, 59] }, // Em
-    { bass: 36, harp: [48, 55, 59, 64, 67, 64, 59, 55] }, // Cmaj7
-    { bass: 43, harp: [55, 59, 62, 67, 71, 67, 62, 59] }, // G
-    { bass: 38, harp: [50, 57, 62, 66, 69, 66, 62, 57] }, // D
-  ],
-  [
-    { bass: 45, harp: [57, 60, 64, 69, 72, 69, 64, 60] }, // Am
-    { bass: 40, harp: [52, 55, 59, 64, 67, 64, 59, 55] }, // Em
-    { bass: 36, harp: [48, 52, 55, 60, 64, 60, 55, 52] }, // C
-    { bass: 35, harp: [47, 52, 54, 59, 64, 59, 54, 52] }, // Bsus4
-  ],
-  [
-    [0, 0, 71, 8, 0.66], [0, 8, 67, 8, 0.6],
-    [1, 0, 72, 8, 0.68], [1, 8, 71, 4, 0.62], [1, 12, 67, 4, 0.58],
-    [2, 0, 74, 8, 0.7], [2, 8, 71, 8, 0.64],
-    [3, 0, 69, 12, 0.62],
-  ],
-  [
-    [0, 0, 72, 6, 0.7], [0, 8, 76, 8, 0.74],
-    [1, 0, 74, 4, 0.7], [1, 4, 71, 4, 0.66], [1, 8, 67, 8, 0.62],
-    [2, 0, 72, 8, 0.7], [2, 8, 76, 4, 0.72], [2, 12, 79, 4, 0.76],
-    [3, 0, 78, 12, 0.72],
-  ]
-);
-
-function scheduleBrookStep(ctx, bus, noiseBuf, bar, step, t, stepDur) {
-  const ch = BROOK_SONG.chords[bar];
-  if (step % 4 === 0) {
-    const idx = step / 4;
-    playNylonHarp(ctx, bus, t, ch.harp[idx * 2], stepDur * 6, idx === 0 ? 0.56 : 0.4);
-  }
-  if (step === 0) {
-    playCanyonPad(ctx, bus, t, [ch.harp[0], ch.harp[1], ch.harp[2]], stepDur * 15, 0.5);
-    playBass(ctx, bus, t, ch.bass, stepDur * 14, 0.7, 'cello');
-    if (bar % 4 === 0) playCanyonTom(ctx, bus, t, 0.34, 84);
-  }
-  if (step === 10 && bar % 2 === 0) playWoodRim(ctx, bus, t, 0.22, 620);
-  playMelodyStep(BROOK_SONG.melody, bar, step, (midi, d, vel) => {
-    playFluteLead(ctx, bus, noiseBuf, t, midi - 12, stepDur * d, vel, {
-      breath: 0.12, vibRate: 4.2, vibDepth: 0.004, warmth: 0.2, dry: 0.56, wet: 0.7,
-    });
-  });
-}
-
 const COURSE_SCHEDULERS = {
-  pumpkin: schedulePumpkinStep,
-  gargoyle: scheduleGargoyleStep,
-  maple: scheduleMapleStep,
-  moab: scheduleMoabStep,
-  echo: scheduleEchoStep,
-  milo: scheduleMiloStep,
-  turtle: scheduleTurtleStep,
-  brook: scheduleBrookStep,
+  riverfront: scheduleRiverfrontStep,
+  mall: scheduleMallStep,
   menu: scheduleMenuStep,
 };
 
@@ -2057,7 +1282,7 @@ export function createMusicEngine() {
 
   function applyCourseSpace(courseId) {
     if (!audioCtx || !masterNodes) return;
-    const space = COURSE_SPACE[courseId] || COURSE_SPACE.pumpkin;
+    const space = COURSE_SPACE[courseId] || COURSE_SPACE.riverfront;
     const tod = TIME_OF_DAY_TONE[timeOfDay] || TIME_OF_DAY_TONE.day;
     const wetTarget = clamp(space.wetReturn + tod.wetOffset, 0.10, 0.65);
     const now = safeTime(audioCtx, audioCtx.currentTime);
@@ -2120,7 +1345,7 @@ export function createMusicEngine() {
     if (!audioCtx || !windNodes) return;
     const now = safeTime(audioCtx, audioCtx.currentTime);
     const dur = Math.max(0.05, rampSec);
-    const amb = COURSE_AMBIENCE[currentCourseId] || COURSE_AMBIENCE.pumpkin;
+    const amb = COURSE_AMBIENCE[currentCourseId] || COURSE_AMBIENCE.riverfront;
     const canPlay = isPlaying && !muted && ambienceVolume > 0.001;
     const windActive = canPlay && windMph > 4;
     const t = windActive ? clamp((windMph - 4) / 14, 0, 1) : 0;
@@ -2255,7 +1480,7 @@ export function createMusicEngine() {
 
       scheduleFn(audioCtx, activeSongBus, noiseBuffer, bar, stepInBar, scheduledTime, stepDur);
 
-      // Soft twilight cricket shimmer on Pumpkin Hills (stronger in sunset/glow)
+      // Soft twilight cricket shimmer where the course has it (stronger in sunset/glow)
       const amb = COURSE_AMBIENCE[currentCourseId];
       if (
         amb && amb.crickets && !muted && ambienceVolume > 0.05 &&
@@ -2458,7 +1683,7 @@ export function createMusicEngine() {
     if (muted || !VALID_STINGER_KINDS.has(kind)) return;
     if (!audioCtx || !masterNodes) return;
     if (audioCtx.state && audioCtx.state !== 'running') return;
-    triggerCourseStinger(audioCtx, masterNodes.stingerBus, noiseBuffer, currentCourseId || 'pumpkin', kind);
+    triggerCourseStinger(audioCtx, masterNodes.stingerBus, noiseBuffer, currentCourseId || 'riverfront', kind);
   }
 
   function setWindIntensity(mph) {

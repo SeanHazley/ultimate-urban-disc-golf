@@ -1,4 +1,4 @@
-// Builds "Disc Golf.html": the whole game in one file that opens by
+// Builds "Ultimate Urban Disc Golf.html": the whole game in one file that opens by
 // double-click (file://), with no server and no Node needed to play.
 //
 // Browsers refuse to load separate module files from file:// pages, so every
@@ -13,7 +13,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
 // The playable file goes one level up, beside the "Game Source" folder, so
 // the top folder holds only what is needed to play.
-const outFile = path.join(root, '..', 'Disc Golf.html');
+const outFile = path.join(root, '..', 'Ultimate Urban Disc Golf.html');
 
 const SRC_FILES = ['course.js', 'flight.js', 'game.js', 'music.js', 'platform.js', 'world.js'];
 
@@ -40,7 +40,7 @@ const replaceOnce = (re, value, what) => {
 };
 
 replaceOnce(/<link rel="stylesheet" href="\.\/styles\.css[^"]*"\s*\/?>/, `<style>\n${css}\n</style>`, 'the styles.css link');
-// Inline bundled fonts.css with embedded base64 woff2 so Disc Golf.html works 100% offline
+// Inline bundled fonts.css with embedded base64 woff2 so Ultimate Urban Disc Golf.html works 100% offline
 const fontsLinkRe = /<link rel="stylesheet" href="\.\/fonts\/fonts\.css[^"]*"\s*\/?>/;
 if (fontsLinkRe.test(html)) {
   let fontsCss = fs.readFileSync(path.join(root, 'fonts', 'fonts.css'), 'utf8');
@@ -64,8 +64,8 @@ replaceOnce(
 );
 
 const leftovers = html.match(/(?:src|href)=["']\.\/[^"']+["']/g);
-if (leftovers) throw new Error(`Disc Golf.html still references local files: ${leftovers.join(', ')}`);
+if (leftovers) throw new Error(`Ultimate Urban Disc Golf.html still references local files: ${leftovers.join(', ')}`);
 
 fs.writeFileSync(outFile, html, 'utf8');
 const mb = (fs.statSync(outFile).size / 1024 / 1024).toFixed(1);
-console.log(`Built "Disc Golf.html" (${mb} MB). Double-click it (in the folder above) to play; no server needed.`);
+console.log(`Built "Ultimate Urban Disc Golf.html" (${mb} MB). Double-click it (in the folder above) to play; no server needed.`);

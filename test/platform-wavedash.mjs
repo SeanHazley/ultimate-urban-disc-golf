@@ -27,17 +27,17 @@ assert(localPlat.reportProgress(1.5) === 1, 'reportProgress clamps >1 to 1');
 assert(localPlat.reportProgress(-0.3) === 0, 'reportProgress clamps <0 to 0');
 assert(localPlat.ready() === true, 'ready() succeeds on first call');
 assert(localPlat.ready() === false, 'ready() is idempotent on second call');
-const savedLocal = localPlat.saveState({ bests: { moab: -3 }, stars: { moab: 3 }, stats: { birdies: 4 } });
-assert(savedLocal.bests.moab === -3 && savedLocal.stars.moab === 3, 'saveState works in-memory when localStorage throws');
-assert(localPlat.submitCourseScore('moab', 26, 29) === false, 'submitCourseScore safely returns false without SDK');
+const savedLocal = localPlat.saveState({ bests: { mall: -3 }, stars: { mall: 3 }, stats: { birdies: 4 } });
+assert(savedLocal.bests.mall === -3 && savedLocal.stars.mall === 3, 'saveState works in-memory when localStorage throws');
+assert(localPlat.submitCourseScore('mall', 26, 29) === false, 'submitCourseScore safely returns false without SDK');
 
 // --- 2. Mock window.Wavedash environment ---
 const calls = { progress: [], init: 0, loadComplete: 0, writes: [], uploads: [], downloads: [], scores: [] };
 const mockFiles = {
-  'disc-golf-save.json': JSON.stringify({
+  'urban-disc-golf-save.json': JSON.stringify({
     v: 1,
-    bests: { moab: -5, pumpkin: -2 },
-    stars: { moab: 3, pumpkin: 2 },
+    bests: { mall: -5, riverfront: -2 },
+    stars: { mall: 3, riverfront: 2 },
     stats: { rounds: 7, aces: 1, birdies: 22 },
   }),
 };
@@ -69,31 +69,31 @@ assert(calls.progress[0] === 0.45, 'reportProgress forwards to Wavedash SDK');
 assert(wdPlat.ready() === true && wdPlat.ready() === false, 'Wavedash ready() handshake is idempotent');
 assert(calls.init === 1 && calls.loadComplete === 1, 'Wavedash init() and loadComplete() called exactly once');
 
-// Local better score on pumpkin (-4 vs cloud -2), worse on moab (-1 vs cloud -5)
-wdPlat.saveState({ bests: { pumpkin: -4, moab: -1 }, stars: { pumpkin: 3, moab: 1 }, stats: { rounds: 3, birdies: 10 } }, { flush: true });
+// Local better score on riverfront (-4 vs cloud -2), worse on mall (-1 vs cloud -5)
+wdPlat.saveState({ bests: { riverfront: -4, mall: -1 }, stars: { riverfront: 3, mall: 1 }, stats: { rounds: 3, birdies: 10 } }, { flush: true });
 await new Promise((r) => setTimeout(r, 20));
-assert(calls.writes.includes('disc-golf-save.json') && calls.uploads.includes('disc-golf-save.json'), 'saveState flushes to Wavedash cloud');
+assert(calls.writes.includes('urban-disc-golf-save.json') && calls.uploads.includes('urban-disc-golf-save.json'), 'saveState flushes to Wavedash cloud');
 
 // Restore cloud file for merge test
-mockFiles['disc-golf-save.json'] = JSON.stringify({
+mockFiles['urban-disc-golf-save.json'] = JSON.stringify({
   v: 1,
-  bests: { moab: -5, pumpkin: -2 },
-  stars: { moab: 3, pumpkin: 2 },
+  bests: { mall: -5, riverfront: -2 },
+  stars: { mall: 3, riverfront: 2 },
   stats: { rounds: 7, aces: 1, birdies: 22 },
 });
 
 let mergedCb = null;
 const merged = await wdPlat.syncFromCloud((m) => { mergedCb = m; });
-assert(calls.downloads.includes('disc-golf-save.json'), 'syncFromCloud downloads disc-golf-save.json');
+assert(calls.downloads.includes('urban-disc-golf-save.json'), 'syncFromCloud downloads urban-disc-golf-save.json');
 assert(mergedCb !== null, 'syncFromCloud invokes onMerged callback');
-assert(merged.bests.pumpkin === -4 && merged.bests.moab === -5, 'cloud merge keeps lower (better) best scores');
-assert(merged.stars.pumpkin === 3 && merged.stars.moab === 3, 'cloud merge keeps higher stars');
+assert(merged.bests.riverfront === -4 && merged.bests.mall === -5, 'cloud merge keeps lower (better) best scores');
+assert(merged.stars.riverfront === 3 && merged.stars.mall === 3, 'cloud merge keeps higher stars');
 assert(merged.stats.rounds === 7 && merged.stats.aces === 1 && merged.stats.birdies === 22, 'cloud merge keeps higher career stats');
 
-assert(wdPlat.submitCourseScore('moab', 24, 29) === true, 'submitCourseScore returns true with Wavedash SDK');
+assert(wdPlat.submitCourseScore('mall', 24, 29) === true, 'submitCourseScore returns true with Wavedash SDK');
 assert(
-  calls.scores.length === 1 && calls.scores[0].board === 'course_moab' && calls.scores[0].score === 24 && calls.scores[0].lowerIsBetter === true,
-  'submitCourseScore calls uploadLeaderboardScore(course_moab, 24, true)'
+  calls.scores.length === 1 && calls.scores[0].board === 'course_mall' && calls.scores[0].score === 24 && calls.scores[0].lowerIsBetter === true,
+  'submitCourseScore calls uploadLeaderboardScore(course_mall, 24, true)'
 );
 
 globalThis.window = prevWindow;

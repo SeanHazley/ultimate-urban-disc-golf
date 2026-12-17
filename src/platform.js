@@ -3,9 +3,10 @@
  * Safe in standard browsers, sandboxed iframes (throwing localStorage), and Node tests.
  */
 
-const SAVE_KEY = 'dg_save_v1';
-const CLOUD_FILE = 'disc-golf-save.json';
-const COURSE_IDS = ['pumpkin', 'gargoyle', 'maple', 'moab', 'echo', 'milo', 'turtle', 'brook'];
+// Its own save, so records never mix with the outdoor game's on the same origin.
+const SAVE_KEY = 'uudg_save_v1';
+const CLOUD_FILE = 'urban-disc-golf-save.json';
+const COURSE_IDS = ['riverfront', 'mall'];
 
 function defaultSave() {
   return {
@@ -198,7 +199,7 @@ function hydrateFromLocalStorage() {
     }
   }
 
-  // Only scan legacy keys on first boot before dg_save_v1 exists
+  // Only scan legacy keys on first boot, before a save exists
   if (hasV1) return state;
 
   // Migrate legacy keys if present
@@ -219,22 +220,7 @@ function hydrateFromLocalStorage() {
     }
   }
 
-  const careerRaw = safeStorageGet('dg_career_stats');
-  if (careerRaw) {
-    try {
-      const c = JSON.parse(careerRaw);
-      if (c && typeof c === 'object') {
-        for (const k of Object.keys(state.stats)) {
-          if (typeof c[k] === 'number' && Number.isFinite(c[k])) {
-            state.stats[k] = Math.max(state.stats[k], c[k]);
-          }
-        }
-      }
-    } catch {
-      // ignore
-    }
-  }
-
+  // Career stats start fresh here; only display and audio preferences carry over.
   const tod = safeStorageGet('dg_tod');
   if (tod) state.settings.tod = tod;
   const wind = safeStorageGet('dg_wind');
