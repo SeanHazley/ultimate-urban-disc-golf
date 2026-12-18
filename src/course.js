@@ -442,9 +442,9 @@ export const FOOD_TABLES = [];
 {
   const lines = [
     [[1125, 36], [1157, 90]],
-    [[1096, 88], [1124, 2]],
+    [[1126, 88], [1124, 2]],
   ];
-  const keepOut = [[1157, 90, 7.5], [1096, 88, 4.5], [CAROUSEL.x, CAROUSEL.z, CAROUSEL.r + 2.2]];
+  const keepOut = [[1157, 90, 7.5], [1126, 88, 4.5], [CAROUSEL.x, CAROUSEL.z, CAROUSEL.r + 2.2]];
   for (const x of [1094, 1166]) for (const z of [58, 82]) keepOut.push([x, z, 2.0]);
   for (let x = 1078; x <= 1194; x += 5.6) {
     for (let z = 47; z <= 97; z += 5.4) {
@@ -468,7 +468,7 @@ export const QUEEN_CITY = [
     num: 1,
     name: 'Ballpark Plaza',
     par: 3,
-    tee: [144, 0, 158],
+    tee: [144, 0, 142],
     basket: [146, 0, 14],
     fairway: 14,
     blurb: 'Under the highway, then down the plaza between the ballpark and the arena',
@@ -478,7 +478,7 @@ export const QUEEN_CITY = [
     name: 'The Cage',
     par: 4,
     tee: [118, 0, -6],
-    corner: [48, 0, -6],
+    corner: [40, 0, -6],
     basket: [2, 0, -38],
     fairway: 2,
     blurb: 'Keep it under the chain-link roof, then turn it toward the bridge stairs',
@@ -488,7 +488,7 @@ export const QUEEN_CITY = [
     name: 'Steamboat Stacks',
     par: 3,
     tee: [-48, 0, -40],
-    basket: [-182, 0, -50],
+    basket: [-166, 0, -50],
     fairway: 12,
     blurb: 'Tee off under the stacks · the river rides the right side',
   },
@@ -505,7 +505,7 @@ export const QUEEN_CITY = [
   {
     num: 5,
     name: 'Garage Level',
-    par: 3,
+    par: 4,
     tee: [-362, 0, -4],
     basket: [-361, 0, 118],
     fairway: 7,
@@ -528,7 +528,7 @@ export const THE_MALL = [
     num: 2,
     name: 'The Long Hall',
     par: 4,
-    tee: [1036, 0, 0],
+    tee: [1044, 0, 0],
     basket: [1232, 0, 2],
     fairway: 7,
     blurb: 'Kiosks, kiddie rides and two skybridges to the anchor gate',
@@ -556,7 +556,7 @@ export const THE_MALL = [
     num: 5,
     name: 'Last Call',
     par: 5,
-    tee: [1096, 0, 88],
+    tee: [1126, 0, 88],
     corner: [1124, 0, 2],
     basket: [982, 0, -10],
     fairway: 7,
@@ -645,12 +645,32 @@ export function holeAimPoint(h, from) {
   const legX = basket.x - cx;
   const legZ = basket.z - cz;
   const legLen = Math.hypot(legX, legZ) || 1;
-  const progressPastCorner = ((from.x - cx) * legX + (from.z - cz) * legZ) / legLen;
-  const toCorner = Math.hypot(cx - from.x, cz - from.z);
+  const rx = from.x - cx;
+  const rz = from.z - cz;
+  const progressPastCorner = (rx * legX + rz * legZ) / legLen;
+  const offLeg = Math.abs(rx * legZ - rz * legX) / legLen;
+  const toCorner = Math.hypot(rx, rz);
+  const corner = { x: cx, z: cz };
+  const clear = lineClear(from.x, from.z, basket.x, basket.z);
+  if (progressPastCorner >= -4) {
+    // Level with the corner or beyond it. Off to the side of the second leg
+    // with a wall in the way (a food court beside the hall) the corner is
+    // still the way out; anywhere else, play to the basket.
+    return !clear && offLeg > 25 && toCorner > 8 ? corner : basket;
+  }
+  if (toCorner > 16) return corner;
+  // Close to the corner: turn for the basket once it is in sight.
+  return toCorner > 8 && !clear ? corner : basket;
+}
 
-  return progressPastCorner < -4 && toCorner > 16
-    ? { x: cx, z: cz }
-    : basket;
+/** Nothing solid between two points at head height. */
+export function lineClear(ax, az, bx, bz, y = 1.3) {
+  const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 0.75));
+  for (let i = 1; i < n; i++) {
+    const t = i / n;
+    if (solidAtHeight(ax + (bx - ax) * t, y, az + (bz - az) * t)) return false;
+  }
+  return true;
 }
 
 export function zoneAt(x, z) {

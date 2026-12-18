@@ -1,6 +1,6 @@
 // Layout and collision checks for the two urban courses.
 import * as COURSE from '../src/course.js';
-import { createFlight, stepFlight } from '../src/flight.js';
+import { createFlight, stepFlight, powerForDistance, recommendedDisc } from '../src/flight.js';
 
 const {
   COURSES,
@@ -24,6 +24,8 @@ const {
   getSurfaceType,
   SURFACE_FRICTION,
   coursePar,
+  holeAimPoint,
+  postAt,
 } = COURSE;
 
 let failed = 0;
@@ -57,7 +59,7 @@ for (const key of keys) {
   assert(typeof c.blurb === 'string' && c.blurb.length > 0, `${key} has a blurb`);
   c.holes.forEach((h, i) => assert(h.num === i + 1 && h.course === key, `${key} hole ${i + 1} numbered and tagged`));
 }
-assert(coursePar(COURSES.riverfront) === 17, `Queen City Riverfront par 17 (got ${coursePar(COURSES.riverfront)})`);
+assert(coursePar(COURSES.riverfront) === 18, `Queen City Riverfront par 18 (got ${coursePar(COURSES.riverfront)})`);
 assert(coursePar(COURSES.mall) === 18, `The Mall par 18 (got ${coursePar(COURSES.mall)})`);
 assert(COURSES.mall.indoor === true && COURSES.mall.holes.every((h) => h.indoor), 'the mall and its holes are indoor');
 
@@ -201,7 +203,89 @@ function throwAt(opts, steps = 4000) {
   assert(!solidAt(p.x, p.z, 0.4) && p.x > 870, `a lie inside the end wall is moved clear (x ${p.x.toFixed(2)})`);
 }
 
-// 9. OB zones and zones are well formed
+// 9. Doglegs aim where a player would: at the corner until the basket is in sight
+{
+  const hole = (course, num) => ALL_HOLES.find((h) => h.course === course && h.num === num);
+  const aimsAt = (h, x, z) => {
+    const a = holeAimPoint(h, { x, z });
+    return a.x === h.basket[0] && a.z === h.basket[2] ? 'basket' : 'corner';
+  };
+  const last = hole('mall', 5);
+  assert(aimsAt(last, last.tee[0], last.tee[2]) === 'corner', 'Last Call tee aims down the passage, not through the food court wall');
+  assert(aimsAt(last, 1074, 44) === 'corner', 'Last Call from the walled-off food court corner still plays to the passage');
+  assert(aimsAt(last, 1090, -2) === 'basket', 'Last Call from the East hall plays to the basket');
+  const cage = hole('riverfront', 2);
+  assert(aimsAt(cage, cage.tee[0], cage.tee[2]) === 'corner', 'The Cage tee aims down the cage');
+  assert(aimsAt(cage, 64, -6) === 'corner', 'still inside the cage, play out of its end first');
+  assert(aimsAt(cage, 36, -9) === 'basket', 'out of the cage, turn for the basket');
+}
+
+// 10. Every hole plays fair: a perfect-release expert (a spread of lofts,
+// hyzer and aim, but only lines that stay in bounds) can birdie it, and
+// cannot eagle it. Catches a ceiling or wall that makes the par impossible.
+{
+  const remaining = (h, x, z) => {
+    const a = holeAimPoint(h, { x, z });
+    if (a.x === h.basket[0] && a.z === h.basket[2]) return Math.hypot(h.basket[0] - x, h.basket[2] - z);
+    return Math.hypot(a.x - x, a.z - z) + Math.hypot(h.basket[0] - a.x, h.basket[2] - a.z);
+  };
+  const fly = (x, z, yaw, loftDeg, hyzerDeg, power, dist, discId) => {
+    const f = createFlight({ x, y: 1.3, z, yaw, loftDeg, hyzerDeg, power, dist, discId });
+    const prev = { x: 0, y: 0, z: 0 };
+    for (let i = 0; i < 2400; i++) {
+      prev.x = f.pos.x;
+      prev.y = f.pos.y;
+      prev.z = f.pos.z;
+      const r = stepFlight(f, 1 / 120);
+      const hit = solidContact(prev, f.pos, f.vel);
+      if (hit && hit.kind === 'roof') return null;
+      if (!inPark(f.pos.x, f.pos.z)) return null;
+      if (f.pos.y < 0.3 && (obZoneAt(f.pos.x, f.pos.z) || isInWater(f.pos.x, f.pos.z))) return null;
+      if (r === 'stop') break;
+    }
+    return postAt(f.pos.x, f.pos.z, 0) ? null : { x: f.pos.x, z: f.pos.z };
+  };
+  const bestThrow = (h, x, z) => {
+    let best = null;
+    for (const t of [holeAimPoint(h, { x, z }), { x: h.basket[0], z: h.basket[2] }]) {
+      const dist = Math.hypot(t.x - x, t.z - z);
+      const yaw0 = Math.atan2(t.x - x, t.z - z);
+      for (const discId of new Set([recommendedDisc(dist), 'driver'])) {
+        for (const loft of [14, 11, 8, 5]) {
+          for (const hy of [-14, -6, 10]) {
+            const power = powerForDistance(dist, loft, hy, 1.3, discId, 'rhbh');
+            for (const off of [-8, -4, 0, 4, 8]) {
+              const land = fly(x, z, yaw0 + (off * Math.PI) / 180, loft, hy, power, dist, discId);
+              if (!land) continue;
+              const rem = remaining(h, land.x, land.z);
+              if (!best || rem < best.rem) best = { ...land, rem };
+            }
+          }
+        }
+      }
+    }
+    return best;
+  };
+  for (const h of ALL_HOLES) {
+    let x = h.tee[0];
+    let z = h.tee[2];
+    let score = 99;
+    for (let n = 1; n <= 6; n++) {
+      const b = bestThrow(h, x, z);
+      if (!b) break;
+      x = b.x;
+      z = b.z;
+      if (b.rem <= 9) {
+        score = n + 1;
+        break;
+      }
+    }
+    assert(score <= h.par - 1, `${h.course} H${h.num} ${h.name}: a perfect thrower can birdie it (best ${score}, par ${h.par})`);
+    assert(score >= h.par - 1, `${h.course} H${h.num} ${h.name}: not eagle-able (best ${score}, par ${h.par})`);
+  }
+}
+
+// 11. OB zones and zones are well formed
 assert(OB_ZONES.every((o) => o.x1 > o.x0 && o.z1 > o.z0 && typeof o.label === 'string'), 'OB zones are well formed and labelled');
 assert(URBAN_ZONES.length === 2, 'one play zone per course');
 

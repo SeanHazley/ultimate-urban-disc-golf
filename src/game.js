@@ -1757,6 +1757,11 @@ const SIMPLE_DISC = {
 const SHAPE_HYZER = { hyzer: -18, anhyzer: 16 };
 
 function applyShotDefaults(dist) {
+  // Plan for the point actually aimed at: on a dogleg that is the corner, and
+  // a drive planned for the whole hole would sail past it into the wall.
+  const aim = aimPoint();
+  const aimDist = Math.hypot(aim.x - throwState.lie.x, aim.z - throwState.lie.z);
+  if (aimDist < dist) dist = aimDist;
   const rec = getRecommendedDisc(dist);
   throwState.discId = isSimpleControls() ? SIMPLE_DISC[rec] || rec : rec;
   throwState.targetDist = dist;
@@ -1781,9 +1786,59 @@ function applyShotDefaults(dist) {
   throwState.flatHyzer = throwState.hyzer;
   throwState.power = powerForDistance(dist, throwState.loft, throwState.hyzer, 1.4, throwState.discId, throwState.hand);
   throwState.angle = 0;
+  if (dist >= 11) planClearLine(dist);
   poseLive.loft = throwState.loft;
   poseLive.hyzer = throwState.hyzer;
   poseLive.power = throwState.power;
+}
+
+// Under the highway, in the cage, the garage and the mall, the stock lofted
+// drive can clip a ceiling or a skybridge. When the planned line touches
+// anything, try flatter lofts and keep whichever finishes nearest the target,
+// so the shot offered is one a player would actually pick.
+const FLAT_LOFTS = [11, 9, 7, 5];
+const _planOrigin = new THREE.Vector3();
+
+function planClearLine(dist) {
+  const first = simulatePlannedLine();
+  if (!first.touched) return;
+  const cost = (r) => r.score + (r.touched ? 3 : 0);
+  let best = { loft: throwState.loft, power: throwState.power, cost: cost(first) };
+  for (const loft of FLAT_LOFTS) {
+    if (loft >= throwState.loft) continue;
+    const power = powerForDistance(dist, loft, throwState.hyzer, 1.4, throwState.discId, throwState.hand);
+    const r = simulatePlannedLine(loft, power);
+    if (cost(r) < best.cost - 0.5) best = { loft, power, cost: cost(r) };
+  }
+  throwState.loft = best.loft;
+  throwState.power = best.power;
+}
+
+// The guide's own flight (walls, posts, basket, out of bounds) from the lie,
+// for a loft and power; scored by how far it finishes from the aim point.
+function simulatePlannedLine(loft = throwState.loft, power = throwState.power) {
+  const keepLoft = throwState.loft;
+  const keepPower = throwState.power;
+  throwState.loft = loft;
+  throwState.power = power;
+  _planOrigin.set(throwState.lie.x, 1.4, throwState.lie.z);
+  const f = makeFlight(_planOrigin);
+  throwState.loft = keepLoft;
+  throwState.power = keepPower;
+  const wind = guideWind();
+  const steps = Math.ceil(MAX_FLIGHT_SECONDS / FLIGHT_DT);
+  let touched = false;
+  for (let i = 0; i < steps; i++) {
+    const s = stepThrow(f, FLIGHT_DT, wind);
+    const contact = basketContact(f, f.pos, Math.hypot(f.vel.x, f.vel.y, f.vel.z));
+    if (contact === 'in') return { touched, score: 0 };
+    if (contact) basketBounce(f.vel, contact);
+    if (guideFlightEnds(f.pos, f)) return { touched: true, score: Infinity };
+    if (guideTreeContact(f)) touched = true;
+    if (s === 'stop') break;
+  }
+  const a = aimPoint();
+  return { touched, score: Math.hypot(f.pos.x - a.x, f.pos.z - a.z) };
 }
 
 function makeFlight(origin) {
@@ -4348,6 +4403,13 @@ function beginHoleTour() {
   const route = [new THREE.Vector3(h.tee[0], 1.05, h.tee[2])];
   const cameraRoute = [start];
   if (h.corner) {
+    // A point three-quarters down the first leg keeps the spline on the
+    // fairway: without it the curve bows wide into the turn (through the
+    // cage fence on The Cage).
+    const mx = h.tee[0] + (h.corner[0] - h.tee[0]) * 0.75;
+    const mz = h.tee[2] + (h.corner[2] - h.tee[2]) * 0.75;
+    route.push(new THREE.Vector3(mx, 1.12, mz));
+    cameraRoute.push(new THREE.Vector3(mx, 3.7, mz));
     route.push(new THREE.Vector3(h.corner[0], 1.15, h.corner[2]));
     cameraRoute.push(new THREE.Vector3(h.corner[0], 4.4, h.corner[2]));
   }
@@ -4379,6 +4441,8 @@ function cancelHoleTour() {
   holeTour.lookCurve = null;
 }
 
+const _tourAnchor = new THREE.Vector3();
+
 function tickHoleTour(dt) {
   holeTour.t += dt;
   const backStart = holeTour.outTime + holeTour.holdTime;
@@ -4394,9 +4458,10 @@ function tickHoleTour(dt) {
 
   holeTour.cameraCurve.getPoint(progress, camera.position);
   holeTour.lookCurve.getPoint(Math.min(1, progress + 0.12), camLook);
-  // Stay under the garage deck, the cage roof and the mall ceilings.
-  const tourCeil = ceilingAt(camera.position.x, camera.position.z);
-  if (camera.position.y > tourCeil - 0.4) camera.position.y = tourCeil - 0.4;
+  // Stay under the garage deck, the cage roof and the mall ceilings, and on
+  // the fairway side of walls and fences (the curve bows wide at a corner).
+  holeTour.lookCurve.getPoint(progress, _tourAnchor);
+  keepCameraClear(_tourAnchor.x, Math.max(0.6, _tourAnchor.y), _tourAnchor.z, camera.position);
   camera.lookAt(camLook);
 
   if (holeTour.t >= total) {
@@ -6934,7 +6999,7 @@ let hudWatching = false;
 // Optional zero-overhead ?perf live diagnostics overlay (off unless ?perf in URL)
 const PERF_ENABLED = new URLSearchParams(location.search).has('perf');
 // ?debug exposes the live game to the console for play-testing.
-if (new URLSearchParams(location.search).has('debug')) window.__dg = { state, camera, scene, world, renderer };
+if (new URLSearchParams(location.search).has('debug')) window.__dg = { state, throwState, camera, scene, world, renderer, applyShotDefaults };
 let perfOverlayEl = null;
 let perfBootMs = 0;
 let perfLastFlush = 0;
