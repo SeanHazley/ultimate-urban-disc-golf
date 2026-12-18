@@ -5,7 +5,7 @@ import {
   ALL_HOLES,
   holePath,
   holeYaw,
-  holeDistance,
+  holeLength,
   feet,
   SOLIDS,
   POSTS,
@@ -417,7 +417,7 @@ function makeSignTexture(hole) {
   ctx.font = 'bold 32px sans-serif';
   ctx.fillText(`PAR ${hole.par}`, 156, 345);
   ctx.fillStyle = '#ffffff';
-  ctx.fillText(`${feet(holeDistance(hole))} FT`, 356, 345);
+  ctx.fillText(`${feet(holeLength(hole))} FT`, 356, 345);
 
   if (hole.blurb) {
     ctx.fillStyle = '#c8c4bc';

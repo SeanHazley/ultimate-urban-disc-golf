@@ -8,6 +8,7 @@ import {
   LAWNS,
   coursePar,
   holeDistance,
+  holeLength,
   holeAimPoint,
   holeYaw,
   holePath,
@@ -1787,6 +1788,7 @@ function applyShotDefaults(dist) {
   throwState.power = powerForDistance(dist, throwState.loft, throwState.hyzer, 1.4, throwState.discId, throwState.hand);
   throwState.angle = 0;
   if (dist >= 11) planClearLine(dist);
+  else if (dist <= PUTT_RANGE) planPutt();
   poseLive.loft = throwState.loft;
   poseLive.hyzer = throwState.hyzer;
   poseLive.power = throwState.power;
@@ -1814,14 +1816,68 @@ function planClearLine(dist) {
   throwState.power = best.power;
 }
 
-// The guide's own flight (walls, posts, basket, out of bounds) from the lie,
-// for a loft and power; scored by how far it finishes from the aim point.
-function simulatePlannedLine(loft = throwState.loft, power = throwState.power) {
+// Inside Circle 1 the suggested putt goes for the chains. Planned like a drive
+// (to land at the basket's distance) it arrives at the foot of the pole and
+// stops on the tray, so even a tap-in missed. Scan the power from the real
+// release point (the putting stance moves the hand with the power): take the
+// widest window of power that drops in, and the soft end of it with a margin,
+// so the putt is a firm one into the chains rather than a fastball.
+const PUTT_RANGE = 10.2;
+const PUTT_LOFTS = [16, 9, 3];
+const _puttOrigin = new THREE.Vector3();
+
+function planPutt() {
+  placeThrowerAtLie();
+  const keepPose = { loft: poseLive.loft, hyzer: poseLive.hyzer, power: poseLive.power };
+  poseLive.hyzer = throwState.hyzer;
+  let best = null;
+  for (const loft of PUTT_LOFTS) {
+    poseLive.loft = loft;
+    // Coarse scan, then find the window's soft edge to the unit.
+    let runStart = -1;
+    for (let power = 8; power <= MAX_POWER + 3; power += 3) {
+      const p = Math.min(power, MAX_POWER);
+      const holed = puttHoles(loft, p);
+      if (holed && runStart < 0) runStart = p;
+      if (runStart >= 0 && (!holed || p === MAX_POWER)) {
+        const runEnd = holed ? p : p - 3;
+        let soft = runStart;
+        while (soft > 8 && puttHoles(loft, soft - 1)) soft -= 1;
+        const width = runEnd - soft + 1;
+        if (!best || width > best.width) {
+          best = { loft, power: Math.min(runEnd, soft + Math.max(2, Math.round(width * 0.25))), width };
+        }
+        runStart = -1;
+      }
+      if (p === MAX_POWER) break;
+    }
+  }
+  Object.assign(poseLive, keepPose);
+  if (best) {
+    throwState.loft = best.loft;
+    throwState.power = best.power;
+  }
+}
+
+function puttHoles(loft, power) {
+  poseLive.power = power;
+  predictedReleaseOrigin(_puttOrigin);
+  if (!Number.isFinite(_puttOrigin.x) || _puttOrigin.y < 0.4) {
+    _puttOrigin.set(thrower.position.x, 1.2, thrower.position.z);
+  }
+  return simulatePlannedLine(loft, power, _puttOrigin).score === 0;
+}
+
+// The guide's own flight (walls, posts, basket, out of bounds) for a loft and
+// power, from the lie unless a release point is given; scored by how far it
+// finishes from the aim point (0 in the basket).
+function simulatePlannedLine(loft = throwState.loft, power = throwState.power, origin = null) {
   const keepLoft = throwState.loft;
   const keepPower = throwState.power;
   throwState.loft = loft;
   throwState.power = power;
-  _planOrigin.set(throwState.lie.x, 1.4, throwState.lie.z);
+  if (origin) _planOrigin.copy(origin);
+  else _planOrigin.set(throwState.lie.x, 1.4, throwState.lie.z);
   const f = makeFlight(_planOrigin);
   throwState.loft = keepLoft;
   throwState.power = keepPower;
@@ -1898,6 +1954,13 @@ function distToPin() {
 // release on the mark reaches the basket in still air.
 function retargetPower() {
   if (!isSimpleControls() || !Number.isFinite(throwState.targetDist)) return;
+  if (throwState.targetDist <= PUTT_RANGE && !throwState.flying && !throwState.releasing) {
+    // A new disc, hand or shape changes the putt: plan it for the chains again.
+    planPutt();
+    poseLive.loft = throwState.loft;
+    poseLive.power = throwState.power;
+    return;
+  }
   const p = powerForDistance(throwState.targetDist, throwState.loft, throwState.hyzer, 1.4, throwState.discId, throwState.hand);
   throwState.power = THREE.MathUtils.clamp(Math.round(p), 8, MAX_POWER);
   poseLive.power = throwState.power;
@@ -2008,9 +2071,15 @@ function tickCharge(now) {
   }
 }
 
+// No throw while the disc is in the air, during the beat before the thrower
+// walks up to it (the throw would leave from the old spot), or once holed out.
+function throwBlocked() {
+  return state.mode !== 'play' || isModalOpen() || holeTour.active || throwState.flying || throwState.releasing || landing.active || state.holeDone;
+}
+
 function startCharge() {
   if (charge.active) return;
-  if (state.mode !== 'play' || isModalOpen() || holeTour.active || throwState.flying || throwState.releasing) return;
+  if (throwBlocked()) return;
   if (distToPin() <= 3.2) {
     beginThrow();
     return;
@@ -3075,7 +3144,7 @@ function updateHud() {
 
   if (holeKickerEl) holeKickerEl.textContent = `Hole ${h.num}`;
   if (holeNameEl) holeNameEl.textContent = h.name;
-  if (holeMetaEl) holeMetaEl.textContent = `Par ${h.par} · ${feet(holeDistance(h))} ft`;
+  if (holeMetaEl) holeMetaEl.textContent = `Par ${h.par} · ${feet(holeLength(h))} ft`;
   if (strokeReadoutEl) strokeReadoutEl.textContent = String(throwState.flying ? state.strokes : state.strokes + 1);
   if (distReadoutEl) distReadoutEl.textContent = `${feet(dist)} ft`;
   const used = state.scores.reduce((a, b) => a + b, 0) + state.strokes;
@@ -3824,7 +3893,7 @@ function openLiveScorecard() {
   if (scoreStarsEl) scoreStarsEl.textContent = formatStars(getCourseStars(state.courseId, snap));
   if (scoreStarHintEl) {
     scoreStarHintEl.textContent =
-      diff <= -3 ? 'On pace for ★★★' : diff <= 0 ? 'On pace for ★★ · −3 for ★★★' : 'Shoot Even Par or better for ★★';
+      diff <= masterDiff() ? 'On pace for ★★★' : diff <= 0 ? `On pace for ★★ · −${-masterDiff()} for ★★★` : 'Shoot Even Par or better for ★★';
   }
 
   const statBirdiesEl = document.getElementById('stat-birdies');
@@ -3938,7 +4007,7 @@ function openStatsModal() {
         const inBest = bestRound ? bestRound[i] : null;
         return `<div class="sc-hole${rec.best !== null ? ' done' : ''}">
           <span class="sc-hnum">${h.num}</span>
-          <span class="sc-hname">${h.name}<small>Par ${h.par} · ${feet(holeDistance(h))} ft</small></span>
+          <span class="sc-hname">${h.name}<small>Par ${h.par} · ${feet(holeLength(h))} ft</small></span>
           <span class="sc-hbest">${rec.best !== null ? `<span class="score-pill ${scorePillClass(rec.best, h.par)}">${rec.best}</span>` : '—'}</span>
           <span class="sc-hround">${inBest != null ? inBest : '—'}</span>
           <span class="sc-hstars">${starRow(rec.stars)}</span>
@@ -4259,7 +4328,7 @@ function drawOverviewMap(timeSec = performance.now() * 0.001) {
 
     // 5. Active hole callout pill, compass rose & 100 ft scale bar
     if (curHole) {
-      const label = `Hole ${curHole.num}: ${curHole.name} · Par ${curHole.par} · ${feet(holeDistance(curHole))} ft`;
+      const label = `Hole ${curHole.num}: ${curHole.name} · Par ${curHole.par} · ${feet(holeLength(curHole))} ft`;
       bctx.font = '600 11px "Outfit", sans-serif';
       const textW = bctx.measureText(label).width;
       bctx.fillStyle = 'rgba(12, 16, 14, 0.74)';
@@ -4370,12 +4439,12 @@ function showHoleCard() {
   const numEl = document.getElementById('card-num');
   if (numEl) numEl.textContent = String(h.num);
   if (blurbEl) {
-    if (metaEl) metaEl.textContent = `Par ${h.par} · ${feet(holeDistance(h))} ft`;
+    if (metaEl) metaEl.textContent = `Par ${h.par} · ${feet(holeLength(h))} ft`;
     blurbEl.textContent = h.blurb || '';
   } else if (metaEl) {
     metaEl.textContent = h.blurb
       ? `${h.blurb}`
-      : `Par ${h.par} · ${feet(holeDistance(h))} ft`;
+      : `Par ${h.par} · ${feet(holeLength(h))} ft`;
   }
   if (holeCard) {
     holeCard.classList.remove('hidden');
@@ -4865,6 +4934,12 @@ function startRound(from = 0, onlyOne = false, playtest = false) {
   updateMusicUi();
 }
 
+// Three course stars: a third of the holes under par (−3 on nine holes, the
+// outdoor game's bar; −2 on these five-hole courses).
+function masterDiff() {
+  return -Math.max(1, Math.round(activeHoles().length / 3));
+}
+
 function finishRound() {
   cancelHoleAdvance();
   state.mode = 'done';
@@ -4938,7 +5013,7 @@ function finishRound() {
     const prevBest = getCourseBest(state.courseId, snap);
     const isNewBest = prevBest === null || diff < prevBest;
     if (isNewBest) finishPatch.bests = { [state.courseId]: diff };
-    const earnedStars = diff <= -3 ? 3 : diff <= 0 ? 2 : 1;
+    const earnedStars = diff <= masterDiff() ? 3 : diff <= 0 ? 2 : 1;
     const prevStars = getCourseStars(state.courseId, snap);
     if (earnedStars > prevStars) finishPatch.stars = { [state.courseId]: earnedStars };
     const stats = loadCareerStats(snap);
@@ -4956,7 +5031,7 @@ function finishRound() {
         earnedStars === 3
           ? 'Course Mastered! ★★★'
           : earnedStars === 2
-            ? 'Shoot −3 or better for ★★★'
+            ? `Shoot −${-masterDiff()} or better for ★★★`
             : 'Shoot Even Par or better for ★★';
     }
   } else {
@@ -5114,7 +5189,7 @@ function holeOut() {
 }
 
 function beginThrow() {
-  if (state.mode !== 'play' || isModalOpen() || holeTour.active || throwState.flying || throwState.releasing) return;
+  if (throwBlocked()) return;
   resetCameraOrbit();
   resetBasketPeek();
   if (previewCount >= 2) {
@@ -5981,7 +6056,7 @@ function renderHoleMenu() {
       ? `<span class="hp-best"><span class="score-pill ${scorePillClass(rec.best, h.par)}">${rec.best}</span></span>`
       : '<span class="hp-best hp-unplayed">—</span>';
     btn.classList.toggle('done', rec.best !== null);
-    btn.innerHTML = `<span class="hp-num">${h.num}</span><span class="hn">${h.name}</span><span class="hm"><b>Par ${h.par}</b>${feet(holeDistance(h))} ft</span>${bestMark}<span class="hp-stars">${starRow(rec.stars)}</span>`;
+    btn.innerHTML = `<span class="hp-num">${h.num}</span><span class="hn">${h.name}</span><span class="hm"><b>Par ${h.par}</b>${feet(holeLength(h))} ft</span>${bestMark}<span class="hp-stars">${starRow(rec.stars)}</span>`;
     btn.title = h.blurb || h.name;
     btn.addEventListener('click', () => startRound(i, true));
     holeList.appendChild(btn);
@@ -6999,7 +7074,7 @@ let hudWatching = false;
 // Optional zero-overhead ?perf live diagnostics overlay (off unless ?perf in URL)
 const PERF_ENABLED = new URLSearchParams(location.search).has('perf');
 // ?debug exposes the live game to the console for play-testing.
-if (new URLSearchParams(location.search).has('debug')) window.__dg = { state, throwState, camera, scene, world, renderer, applyShotDefaults };
+if (new URLSearchParams(location.search).has('debug')) window.__dg = { state, throwState, camera, scene, world, renderer, applyShotDefaults, placeThrowerAtLie, updatePreview };
 let perfOverlayEl = null;
 let perfBootMs = 0;
 let perfLastFlush = 0;
@@ -7705,7 +7780,7 @@ function isPlaytestOpen() {
 function fillPlaytestHoles(courseId, selectIdx = 0) {
   const course = COURSES[courseId] || COURSES.riverfront;
   ptHole.innerHTML = course.holes
-    .map((h, i) => `<option value="${i}">${h.num}. ${h.name} · par ${h.par} · ${feet(holeDistance(h))} ft</option>`)
+    .map((h, i) => `<option value="${i}">${h.num}. ${h.name} · par ${h.par} · ${feet(holeLength(h))} ft</option>`)
     .join('');
   ptHole.value = String(Math.max(0, Math.min(course.holes.length - 1, selectIdx)));
 }

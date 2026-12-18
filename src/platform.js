@@ -6,7 +6,6 @@
 // Its own save, so records never mix with the outdoor game's on the same origin.
 const SAVE_KEY = 'uudg_save_v1';
 const CLOUD_FILE = 'urban-disc-golf-save.json';
-const COURSE_IDS = ['riverfront', 'mall'];
 
 function defaultSave() {
   return {
@@ -202,25 +201,8 @@ function hydrateFromLocalStorage() {
   // Only scan legacy keys on first boot, before a save exists
   if (hasV1) return state;
 
-  // Migrate legacy keys if present
-  for (const cid of COURSE_IDS) {
-    const bRaw = safeStorageGet(`dg_best_${cid}`);
-    if (bRaw !== null && bRaw !== '') {
-      const n = Number(bRaw);
-      if (Number.isFinite(n)) {
-        state.bests[cid] = typeof state.bests[cid] === 'number' ? Math.min(state.bests[cid], n) : n;
-      }
-    }
-    const sRaw = safeStorageGet(`dg_stars_${cid}`);
-    if (sRaw !== null && sRaw !== '') {
-      const n = Number(sRaw);
-      if (Number.isFinite(n)) {
-        state.stars[cid] = typeof state.stars[cid] === 'number' ? Math.max(state.stars[cid], n) : n;
-      }
-    }
-  }
-
-  // Career stats start fresh here; only display and audio preferences carry over.
+  // Records start fresh here (the outdoor game's dg_* keys share this origin
+  // when both are served locally); only display and audio preferences carry over.
   const tod = safeStorageGet('dg_tod');
   if (tod) state.settings.tod = tod;
   const wind = safeStorageGet('dg_wind');
@@ -282,27 +264,9 @@ export function createPlatform() {
     }
   }
 
-  function persistLocal(data, patch = null) {
+  function persistLocal(data) {
+    // One key of its own: never the outdoor game's dg_* keys.
     safeStorageSet(SAVE_KEY, JSON.stringify(data));
-    // Only mirror legacy per-course keys when bests/stars changed (or full sync)
-    if (!patch || patch.bests) {
-      const bestSrc = patch && patch.bests ? patch.bests : data.bests;
-      for (const cid in bestSrc || {}) {
-        const val = data.bests[cid];
-        if (typeof val === 'number' && Number.isFinite(val)) {
-          safeStorageSet(`dg_best_${cid}`, String(val));
-        }
-      }
-    }
-    if (!patch || patch.stars) {
-      const starSrc = patch && patch.stars ? patch.stars : data.stars;
-      for (const cid in starSrc || {}) {
-        const val = data.stars[cid];
-        if (typeof val === 'number' && Number.isFinite(val)) {
-          safeStorageSet(`dg_stars_${cid}`, String(val));
-        }
-      }
-    }
   }
 
   async function flushCloud() {
@@ -357,7 +321,7 @@ export function createPlatform() {
     if (patch && typeof patch === 'object') {
       save = mergeSaveData(save, patch);
     }
-    persistLocal(save, patch);
+    persistLocal(save);
     scheduleCloudUpload(Boolean(opts && opts.flush));
     return getSave();
   }
