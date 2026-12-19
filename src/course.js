@@ -653,10 +653,15 @@ export function holeAimPoint(h, from) {
   const corner = { x: cx, z: cz };
   const clear = lineClear(from.x, from.z, basket.x, basket.z);
   if (progressPastCorner >= -4) {
-    // Level with the corner or beyond it. Off to the side of the second leg
-    // with a wall in the way (a food court beside the hall) the corner is
-    // still the way out; anywhere else, play to the basket.
-    return !clear && offLeg > 25 && toCorner > 8 ? corner : basket;
+    // Level with the corner or beyond it. With a wall in the way the corner
+    // is still the way out when it is in sight and barely further from the
+    // basket (just inside the food court's exit), or when the lie is well
+    // off to the side of the second leg (a food court beside the hall);
+    // anywhere else, play to the basket.
+    if (clear) return basket;
+    const backtrack = Math.hypot(cx - basket.x, cz - basket.z) - basketDist;
+    if (toCorner > 8 && backtrack < 12 && lineClear(from.x, from.z, cx, cz)) return corner;
+    return offLeg > 25 && toCorner > 8 ? corner : basket;
   }
   if (toCorner > 16) return corner;
   // Close to the corner: turn for the basket once it is in sight.

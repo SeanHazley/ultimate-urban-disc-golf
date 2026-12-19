@@ -214,6 +214,8 @@ function throwAt(opts, steps = 4000) {
   assert(aimsAt(last, last.tee[0], last.tee[2]) === 'corner', 'Last Call tee aims down the passage, not through the food court wall');
   assert(aimsAt(last, 1074, 44) === 'corner', 'Last Call from the walled-off food court corner still plays to the passage');
   assert(aimsAt(last, 1090, -2) === 'basket', 'Last Call from the East hall plays to the basket');
+  assert(aimsAt(last, 1116.9, 15.5) === 'corner', 'Last Call from just inside the food court exit, the hall hidden by glass, plays out through the corner');
+  assert(aimsAt(last, 1128, -0.4) === 'basket', 'Last Call from beside the corner plays down the hall, not back to the corner');
   const cage = hole('riverfront', 2);
   assert(aimsAt(cage, cage.tee[0], cage.tee[2]) === 'corner', 'The Cage tee aims down the cage');
   assert(aimsAt(cage, 64, -6) === 'corner', 'still inside the cage, play out of its end first');

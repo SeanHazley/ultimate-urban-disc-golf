@@ -10,6 +10,7 @@ import {
   holeDistance,
   holeLength,
   holeAimPoint,
+  lineClear,
   holeYaw,
   holePath,
   isInWater,
@@ -19,6 +20,7 @@ import {
   obZoneAt,
   solidAt,
   solidAtHeight,
+  postAt,
   ceilingAt,
   clearOfSolids,
   solidContact,
@@ -1787,7 +1789,7 @@ function applyShotDefaults(dist) {
   throwState.flatHyzer = throwState.hyzer;
   throwState.power = powerForDistance(dist, throwState.loft, throwState.hyzer, 1.4, throwState.discId, throwState.hand);
   throwState.angle = 0;
-  if (dist >= 11) planClearLine(dist);
+  if (dist >= 11) planFullShot(dist);
   else if (dist <= PUTT_RANGE) planPutt();
   poseLive.loft = throwState.loft;
   poseLive.hyzer = throwState.hyzer;
@@ -1798,22 +1800,239 @@ function applyShotDefaults(dist) {
 // drive can clip a ceiling or a skybridge. When the planned line touches
 // anything, try flatter lofts and keep whichever finishes nearest the target,
 // so the shot offered is one a player would actually pick.
-const FLAT_LOFTS = [11, 9, 7, 5];
+const FLAT_LOFTS = [11, 8, 5];
+const PLAN_SIDE_DEG = [-7, 7];
+const PLAN_LEG_STEPS = [0, 0.3, 0.6, 0.85];
+const PLAN_MAX_REACH = 130;
 const _planOrigin = new THREE.Vector3();
+const _planRelease = new THREE.Vector3();
+const _planHand = new THREE.Vector3();
+let _planHandYaw = 0;
 
-function planClearLine(dist) {
-  const first = simulatePlannedLine();
-  if (!first.touched) return;
-  const cost = (r) => r.score + (r.touched ? 3 : 0);
-  let best = { loft: throwState.loft, power: throwState.power, cost: cost(first) };
-  for (const loft of FLAT_LOFTS) {
-    if (loft >= throwState.loft) continue;
-    const power = powerForDistance(dist, loft, throwState.hyzer, 1.4, throwState.discId, throwState.hand);
-    const r = simulatePlannedLine(loft, power);
-    if (cost(r) < best.cost - 0.5) best = { loft, power, cost: cost(r) };
+const PLAN_FAN_STEP = 4;
+const PLAN_FAN_MAX = 32;
+
+// Nothing solid and no post on a line from the lie, at head height.
+function openLine(lie, yaw, run) {
+  const sx = Math.sin(yaw);
+  const sz = Math.cos(yaw);
+  for (let d = 1; d <= run; d += 0.5) {
+    const x = lie.x + sx * d;
+    const z = lie.z + sz * d;
+    if (solidAtHeight(x, 1.3, z) || postAt(x, z, 0.2)) return false;
   }
-  throwState.loft = best.loft;
-  throwState.power = best.power;
+  return true;
+}
+
+// Loft and hyzer of the suggested full shot for a distance.
+function fullShotShape(d) {
+  return d < 28 ? { loft: 16, hyzer: -4 } : { loft: 13, hyzer: -6 };
+}
+
+// The suggested disc for a distance, and the next straighter one: a driver
+// thrown at part power fades hard, where a slower disc holds the line.
+function planDiscs(d) {
+  const simple = isSimpleControls();
+  const rec = getRecommendedDisc(d);
+  const id = simple ? SIMPLE_DISC[rec] || rec : rec;
+  const order = simple ? ['putter', 'midrange', 'driver'] : ['putter', 'approach', 'midrange', 'fairway', 'driver'];
+  const moulds = getDiscMoulds();
+  const known = (x) => Object.keys(moulds).length === 0 || Boolean(moulds[x]);
+  const i = order.indexOf(id);
+  return [id, i > 0 ? order[i - 1] : null].filter((x) => x && known(x));
+}
+
+// Metres still to play from a spot: straight in, or by way of the dogleg.
+function remainingFrom(x, z) {
+  const h = currentHole();
+  const bx = h.basket[0];
+  const bz = h.basket[2];
+  const a = holeAimPoint(h, { x, z });
+  if (a.x === bx && a.z === bz) return Math.hypot(bx - x, bz - z);
+  return Math.hypot(a.x - x, a.z - z) + Math.hypot(bx - a.x, bz - a.z);
+}
+
+function wrapDeg(d) {
+  return ((((d + 180) % 360) + 360) % 360) - 180;
+}
+
+// Full shots: when the straight line to the aim point hits something or misses
+// wide, suggest the first of a few sensible throws, in this order, that flies
+// clean and finishes near where it is aimed: flatter lofts (under ceilings and
+// the cage roof), the next straighter disc, a few degrees either side or the
+// nearest open line round a kiosk or a column and, on a dogleg, spots down the
+// second leg. Failing all of those, whichever the guide's flight leaves
+// nearest the basket (round the dogleg). Like a caddie it plans in still air
+// and takes a sound line, not the best one: reading the wind and hunting the
+// birdie line on the guide are the player's job.
+function planFullShot(dist) {
+  // Stand the thrower on the lie so each candidate leaves from the hand, as
+  // the guide and the throw do: under a low ceiling half a metre matters.
+  const keepPos = thrower.position.clone();
+  const keepYaw = thrower.rotation.y;
+  const keepPose = { loft: poseLive.loft, hyzer: poseLive.hyzer, power: poseLive.power };
+  thrower.position.set(throwState.lie.x, 0, throwState.lie.z);
+  thrower.rotation.y = facingYaw();
+  // At the tee, or just after a throw settles, the disc is still lying where
+  // it stopped: put it back in the hand before reading the release point.
+  attachDiscToHand();
+  poseLive.loft = throwState.loft;
+  poseLive.hyzer = throwState.hyzer;
+  poseLive.power = throwState.power;
+  predictedReleaseOrigin(_planRelease);
+  if (!Number.isFinite(_planRelease.x) || _planRelease.y < 0.4) {
+    _planRelease.set(throwState.lie.x, 1.4, throwState.lie.z);
+  }
+  // The hand relative to the lie, for the suggested yaw; candidates turn it.
+  _planHand.set(_planRelease.x - throwState.lie.x, _planRelease.y, _planRelease.z - throwState.lie.z);
+  _planHandYaw = thrower.rotation.y;
+  try {
+    planFullShotFrom(dist);
+  } finally {
+    Object.assign(poseLive, keepPose);
+    thrower.position.copy(keepPos);
+    thrower.rotation.y = keepYaw;
+    thrower.updateMatrixWorld(true);
+  }
+}
+
+function planFullShotFrom(dist) {
+  const lie = throwState.lie;
+  const hole = currentHole();
+  const aim = aimPoint();
+  const aimYaw = Math.atan2(aim.x - lie.x, aim.z - lie.z);
+  // The spot a shot `angle` degrees off the aim point, `d` metres out, is for.
+  const spot = (angle, d) => {
+    const yaw = aimYaw - THREE.MathUtils.degToRad(angle);
+    return { tx: lie.x + Math.sin(yaw) * d, tz: lie.z + Math.cos(yaw) * d };
+  };
+  const plan = (discId, angle, d, loft, hyzer) => ({
+    discId,
+    angle,
+    dist: d,
+    loft,
+    hyzer,
+    power: Math.min(MAX_POWER, powerForDistance(d, loft, hyzer, 1.4, discId, throwState.hand)),
+    ...spot(angle, d),
+  });
+  const firstPlan = {
+    discId: throwState.discId,
+    angle: 0,
+    dist,
+    loft: throwState.loft,
+    hyzer: throwState.hyzer,
+    power: throwState.power,
+    ...spot(0, dist),
+  };
+  const first = simulatePlan(firstPlan);
+  const firstMiss = Math.hypot(first.x - firstPlan.tx, first.z - firstPlan.tz);
+  if (!first.touched && Number.isFinite(first.cost) && firstMiss <= Math.max(4, dist * 0.08)) return;
+
+  const targets = [{ angle: 0, dist }];
+  for (const deg of PLAN_SIDE_DEG) targets.push({ angle: deg, dist });
+  // A kiosk or a column close in front needs more than a few degrees: the
+  // nearest line each side that is open at head height.
+  const fanRun = Math.min(dist * 0.7, 40);
+  for (const side of openLine(lie, aimYaw, fanRun) ? [] : [1, -1]) {
+    for (let deg = PLAN_FAN_STEP; deg <= PLAN_FAN_MAX; deg += PLAN_FAN_STEP) {
+      const a = side * deg;
+      if (!openLine(lie, aimYaw - THREE.MathUtils.degToRad(a), fanRun)) continue;
+      if (!targets.some((t) => Math.abs(t.angle - a) < 2)) targets.push({ angle: a, dist });
+      break;
+    }
+  }
+  if (hole.corner) {
+    const [cx, , cz] = hole.corner;
+    const [bx, , bz] = hole.basket;
+    const lieToBasket = Math.hypot(bx - lie.x, bz - lie.z);
+    for (const t of PLAN_LEG_STEPS) {
+      const px = cx + (bx - cx) * t;
+      const pz = cz + (bz - cz) * t;
+      // Only spots nearer the basket: past the corner, the corner is behind.
+      if (Math.hypot(bx - px, bz - pz) > lieToBasket - 5) continue;
+      const d = Math.hypot(px - lie.x, pz - lie.z);
+      if (d < 11 || d > PLAN_MAX_REACH || !lineClear(lie.x, lie.z, px, pz)) continue;
+      const deg = wrapDeg(THREE.MathUtils.radToDeg(aimYaw - Math.atan2(px - lie.x, pz - lie.z)));
+      if (Math.abs(deg) < 1.5 && Math.abs(d - dist) < 2) continue;
+      targets.push({ angle: deg, dist: d });
+    }
+  }
+
+  let best = { plan: firstPlan, result: first };
+  let sound = null;
+  const toPlay = remainingFrom(lie.x, lie.z);
+  // Flies clean, finishes near the spot it was aimed at, and leaves less to play.
+  const isSound = (p, r) =>
+    !r.touched &&
+    r.cost < toPlay - 3 &&
+    Math.hypot(r.x - p.tx, r.z - p.tz) <= Math.max(6, p.dist * 0.12);
+  const consider = (p) => {
+    if (Math.abs(p.angle) > 75) return null;
+    const r = simulatePlan(p);
+    if (r.cost < best.result.cost - 0.5) best = { plan: p, result: r };
+    if (isSound(p, r)) sound = p;
+    return r;
+  };
+  search: for (const t of targets) {
+    const shape = fullShotShape(t.dist);
+    // The straighter disc only on the straight line, where a fading driver
+    // goes wrong; the side lines are there to get round things.
+    const discs = t.angle === 0 ? planDiscs(t.dist) : planDiscs(t.dist).slice(0, 1);
+    for (const discId of discs) {
+      const same = t.angle === 0 && discId === firstPlan.discId && shape.loft === firstPlan.loft;
+      const r = same ? first : consider(plan(discId, t.angle, t.dist, shape.loft, shape.hyzer));
+      if (sound) break search;
+      if (!r || !r.touched) continue;
+      for (const loft of FLAT_LOFTS) {
+        if (loft >= shape.loft) continue;
+        consider(plan(discId, t.angle, t.dist, loft, shape.hyzer));
+        if (sound) break search;
+      }
+    }
+  }
+  if (sound) best = { plan: sound };
+
+  const p = best.plan;
+  if (p === firstPlan) return;
+  if (p.discId !== throwState.discId) {
+    throwState.discId = p.discId;
+    applyDiscVisuals();
+  }
+  throwState.loft = p.loft;
+  throwState.hyzer = p.hyzer;
+  throwState.flatHyzer = p.hyzer;
+  // Exactly the values simulated: near posts a rounded power can bounce
+  // another way.
+  throwState.power = p.power;
+  throwState.angle = p.angle;
+  throwState.targetDist = p.dist;
+}
+
+// The guide's flight of a planned shot, costed by the metres left to play
+// (a few more when it only gets there off something solid).
+function simulatePlan(p) {
+  const keep = {
+    discId: throwState.discId,
+    hyzer: throwState.hyzer,
+    angle: throwState.angle,
+  };
+  throwState.discId = p.discId;
+  throwState.hyzer = p.hyzer;
+  throwState.angle = p.angle;
+  // The hand turned with the stance (the pose barely moves it with power).
+  const turn = facingYaw() - _planHandYaw;
+  const c = Math.cos(turn);
+  const sn = Math.sin(turn);
+  _planRelease.set(
+    throwState.lie.x + _planHand.x * c + _planHand.z * sn,
+    _planHand.y,
+    throwState.lie.z - _planHand.x * sn + _planHand.z * c
+  );
+  const r = simulatePlannedLine(p.loft, p.power, _planRelease, STILL_AIR);
+  Object.assign(throwState, keep);
+  if (r.holed) return { ...r, cost: 0 };
+  if (r.out) return { ...r, cost: Infinity };
+  return { ...r, cost: remainingFrom(r.x, r.z) + (r.touched ? 3 : 0) };
 }
 
 // Inside Circle 1 the suggested putt goes for the chains. Planned like a drive
@@ -1871,7 +2090,7 @@ function puttHoles(loft, power) {
 // The guide's own flight (walls, posts, basket, out of bounds) for a loft and
 // power, from the lie unless a release point is given; scored by how far it
 // finishes from the aim point (0 in the basket).
-function simulatePlannedLine(loft = throwState.loft, power = throwState.power, origin = null) {
+function simulatePlannedLine(loft = throwState.loft, power = throwState.power, origin = null, wind = guideWind()) {
   const keepLoft = throwState.loft;
   const keepPower = throwState.power;
   throwState.loft = loft;
@@ -1881,20 +2100,19 @@ function simulatePlannedLine(loft = throwState.loft, power = throwState.power, o
   const f = makeFlight(_planOrigin);
   throwState.loft = keepLoft;
   throwState.power = keepPower;
-  const wind = guideWind();
   const steps = Math.ceil(MAX_FLIGHT_SECONDS / FLIGHT_DT);
   let touched = false;
   for (let i = 0; i < steps; i++) {
     const s = stepThrow(f, FLIGHT_DT, wind);
     const contact = basketContact(f, f.pos, Math.hypot(f.vel.x, f.vel.y, f.vel.z));
-    if (contact === 'in') return { touched, score: 0 };
+    if (contact === 'in') return { touched, score: 0, holed: true, x: f.pos.x, z: f.pos.z };
     if (contact) basketBounce(f.vel, contact);
-    if (guideFlightEnds(f.pos, f)) return { touched: true, score: Infinity };
+    if (guideFlightEnds(f.pos, f)) return { touched: true, score: Infinity, out: true, x: f.pos.x, z: f.pos.z };
     if (guideTreeContact(f)) touched = true;
     if (s === 'stop') break;
   }
   const a = aimPoint();
-  return { touched, score: Math.hypot(f.pos.x - a.x, f.pos.z - a.z) };
+  return { touched, score: Math.hypot(f.pos.x - a.x, f.pos.z - a.z), x: f.pos.x, z: f.pos.z };
 }
 
 function makeFlight(origin) {
@@ -7074,7 +7292,7 @@ let hudWatching = false;
 // Optional zero-overhead ?perf live diagnostics overlay (off unless ?perf in URL)
 const PERF_ENABLED = new URLSearchParams(location.search).has('perf');
 // ?debug exposes the live game to the console for play-testing.
-if (new URLSearchParams(location.search).has('debug')) window.__dg = { state, throwState, camera, scene, world, renderer, applyShotDefaults, placeThrowerAtLie, updatePreview };
+if (new URLSearchParams(location.search).has('debug')) window.__dg = { state, throwState, camera, scene, world, renderer, applyShotDefaults, placeThrowerAtLie, updatePreview, landMark };
 let perfOverlayEl = null;
 let perfBootMs = 0;
 let perfLastFlush = 0;
@@ -7564,8 +7782,8 @@ const TUTORIAL_STEPS = {
     body: () => {
       const d = tutorialDistToBasket();
       const ft = feet(d);
-      if (d <= 12) {
-        return `${ft} ft out: putting range. Pick the <b>Putter</b>, keep it flat, and throw soft. Any disc that hits the chains drops in.`;
+      if (d <= PUTT_RANGE) {
+        return `${ft} ft out: putting range. You're holding the <b>Putter</b> and the power is set to reach the chains. Keep it flat and release on the mark.`;
       }
       if (d <= 40) {
         return `${ft} ft to go. You walked to your disc, and power reset for the new distance. A <b>Mid</b> or <b>Approach</b> disc is easier to land close.`;
@@ -7573,7 +7791,7 @@ const TUTORIAL_STEPS = {
       return `${ft} ft to go. You walked to your disc, and power reset for the new distance. Check your aim and throw again.`;
     },
     keys: 'Same controls: aim, disc, tilt, power, throw',
-    focus: () => (tutorialDistToBasket() <= 12 ? document.getElementById('disc-bag') : null),
+    focus: () => (tutorialDistToBasket() <= PUTT_RANGE ? document.getElementById('throw-btn') : null),
   },
   done: {
     dot: 7,
