@@ -368,11 +368,17 @@ export const ESCALATORS = [
   { x0: 994.0, x1: 995.8, z0: -86, z1: -62, up: true },
   { x0: 1004.2, x1: 1006.0, z0: -86, z1: -62, up: false },
 ];
+// Twelve 2 m boxes, each topped at the handrails over its stretch of the
+// slope (a metre above the steps, within 0.3 m). Four 6 m boxes left the
+// solid up to 2 m under the rails, so a disc flew through the glass sides,
+// and 0.4 m over them at the foot, where it bounced off empty air.
+const ESC_RAIL = 1.0;
 for (const e of ESCALATORS) {
-  const n = 4;
+  const n = 12;
   const len = (e.z1 - e.z0) / n;
   for (let k = 0; k < n; k++) {
-    solid(ML, e.x0, e.x1, e.z0 + k * len, e.z0 + (k + 1) * len, 0, 1.4 * (k + 1), 'glass', {
+    const steps = (MALL.balconyY1 * (k + 0.5)) / n;
+    solid(ML, e.x0, e.x1, e.z0 + k * len, e.z0 + (k + 1) * len, 0, steps + ESC_RAIL, 'glass', {
       look: 'none',
       label: 'ON THE ESCALATOR',
       top: 'ob',

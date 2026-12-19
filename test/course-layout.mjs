@@ -302,6 +302,22 @@ function throwAt(opts, steps = 4000) {
   }
 }
 
+// 10b. The escalators collide where they are drawn: the solid over every
+// stretch is within 0.35 m of the handrails, a metre above the sloping steps.
+{
+  const { ESCALATORS, MALL } = COURSE;
+  for (const e of ESCALATORS) {
+    let worst = 0;
+    for (let z = e.z0 + 0.05; z < e.z1; z += 0.25) {
+      const rails = (MALL.balconyY1 * (z - e.z0)) / (e.z1 - e.z0) + 1.0;
+      const top = SOLIDS.filter((s) => s.label === 'ON THE ESCALATOR' && Math.abs(s.x - (e.x0 + e.x1) / 2) < 0.5 && Math.abs(z - s.z) <= s.hd)
+        .reduce((m, s) => Math.max(m, s.y1), 0);
+      worst = Math.max(worst, Math.abs(top - rails));
+    }
+    assert(worst <= 0.35, `escalator at x ${e.x0} collides within 0.35 m of its handrails (worst ${worst.toFixed(2)} m)`);
+  }
+}
+
 // 11. OB zones and zones are well formed
 assert(OB_ZONES.every((o) => o.x1 > o.x0 && o.z1 > o.z0 && typeof o.label === 'string'), 'OB zones are well formed and labelled');
 assert(URBAN_ZONES.length === 2, 'one play zone per course');
