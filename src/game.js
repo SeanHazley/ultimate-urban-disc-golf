@@ -3436,10 +3436,18 @@ function updateHud() {
     distReadoutEl.textContent = `${hd.ft} ft`;
     if (distKickerEl && distKickerEl.textContent !== hd.label) distKickerEl.textContent = hd.label;
   }
-  const used = state.scores.reduce((a, b) => a + b, 0) + state.strokes;
-  const parSoFar = state.playThrough
-    ? activeHoles().slice(0, state.holeIndex).reduce((a, b) => a + b.par, 0)
-    : 0;
+  // Through the holes finished, as the scorecard counts it. Adding the throws
+  // on the hole in play to the par of the holes before it read +1 after a
+  // drive on the first tee, and counted a hole twice at the moment it was holed.
+  let used = 0;
+  let parSoFar = 0;
+  activeHoles().forEach((hh, i) => {
+    const s = state.scores[i];
+    if (s != null) {
+      used += s;
+      parSoFar += hh.par;
+    }
+  });
   if (totalReadoutEl) totalReadoutEl.textContent = relScore(used, parSoFar);
   if (windReadoutEl) windReadoutEl.textContent = state.windLabel;
 
