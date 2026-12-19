@@ -220,15 +220,24 @@ for (const cx of GARAGE_COLUMNS_X) {
   for (let cz = 1; cz <= 118; cz += 9) post(RF, cx, cz, 0.36, GARAGE.ceiling, 'column', 'concrete');
 }
 // Parked cars, nose in, in four rows. A fixed pattern leaves some stalls empty.
+// Each collides as it is drawn: the body (hood to trunk) 0.98 m high, and the
+// cabin, 1.48 m, over the 2.3 m behind the middle. One 1.42 m box stood 0.44 m
+// of air over the hood and the trunk.
 export const GARAGE_CARS = [];
+export const CAR = { bodyH: 0.98, cabinH: 1.48, cabinLen: 2.3, cabinBack: 0.25, cabinHalfW: 0.8 };
 {
   const rows = [-390.6, -380.6, -373.4, -350.6, -343.4, -333.4];
+  // These rows park nose toward -x (turned round), the rest toward +x.
+  const flipped = [-390.6, -373.4, -343.4];
   let seed = 7;
   for (const rx of rows) {
+    const flip = flipped.includes(rx);
+    const cabX = rx + (flip ? CAR.cabinBack : -CAR.cabinBack);
     for (let cz = 2.2; cz <= 122; cz += 2.75) {
       seed = (seed * 1103515245 + 12345) & 0x7fffffff;
       if ((seed >> 8) % 100 < 38) continue;
-      const car = solid(RF, rx - 2.3, rx + 2.3, cz - 0.93, cz + 0.93, 0, 1.42, 'car', { look: 'none', top: 'slide', tint: (seed >> 4) % 8 });
+      const car = solid(RF, rx - 2.3, rx + 2.3, cz - 0.93, cz + 0.93, 0, CAR.bodyH, 'car', { look: 'none', top: 'slide', tint: (seed >> 4) % 8, flip });
+      solid(RF, cabX - CAR.cabinLen / 2, cabX + CAR.cabinLen / 2, cz - CAR.cabinHalfW, cz + CAR.cabinHalfW, 0, CAR.cabinH, 'car', { look: 'none', top: 'slide' });
       GARAGE_CARS.push(car);
     }
   }

@@ -302,6 +302,23 @@ function throwAt(opts, steps = 4000) {
   }
 }
 
+// 10c. Parked cars collide as drawn: the hood and trunk at the body's height,
+// the cabin (behind the middle) at the roof.
+{
+  const { GARAGE_CARS, CAR } = COURSE;
+  let bad = 0;
+  for (const c of GARAGE_CARS) {
+    const noseDir = c.flip ? -1 : 1;
+    const hood = slideTopUnder(c.x + noseDir * 1.8, c.z, 3);
+    const trunk = slideTopUnder(c.x - noseDir * 2.0, c.z, 3);
+    const roof = slideTopUnder(c.x - noseDir * CAR.cabinBack, c.z, 3);
+    if (!hood || Math.abs(hood.y1 - CAR.bodyH) > 1e-6) bad += 1;
+    if (!trunk || Math.abs(trunk.y1 - CAR.bodyH) > 1e-6) bad += 1;
+    if (!roof || Math.abs(roof.y1 - CAR.cabinH) > 1e-6) bad += 1;
+  }
+  assert(GARAGE_CARS.length > 30 && bad === 0, `every parked car: hood and trunk at ${CAR.bodyH} m, roof at ${CAR.cabinH} m (${GARAGE_CARS.length} cars, ${bad} wrong)`);
+}
+
 // 10b. The escalators collide where they are drawn: the solid over every
 // stretch is within 0.35 m of the handrails, a metre above the sloping steps.
 {

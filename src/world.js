@@ -2956,7 +2956,7 @@ export function createWorld(scene) {
       const car = makeCar(tint);
       car.position.set(s.x, 0, s.z);
       // Nose in toward the wall or the next row, never into the driving lane.
-      car.rotation.y = [-390.6, -373.4, -343.4].includes(s.x) ? Math.PI : 0;
+      car.rotation.y = s.flip ? Math.PI : 0;
       g.add(car);
     }
     // The deck: bare concrete under the parking level.
