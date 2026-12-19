@@ -7936,6 +7936,7 @@ function frame(now) {
     shakeAmt = 0;
   }
 
+  updatePanelViewShift(rawDt);
   renderer.render(scene, camera);
 
   if (sx !== 0 || sy !== 0) {
@@ -7977,8 +7978,32 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
+// On a phone the shot panel is a sheet over the bottom half of the screen.
+// While it is up, lift the picture by a quarter of the height it covers, so
+// the thrower and the fairway sit in the open part above it rather than at
+// its edge; ease back when it tucks away for a throw or a flyover. Where the
+// panel sits at the side (a wider screen), nothing moves.
+const PANEL_SHIFT_SHARE = 0.25;
+const throwPanelEl = document.getElementById('throw-panel');
+let panelShift = 0;
+function updatePanelViewShift(dt) {
+  let target = 0;
+  if (throwPanelEl && state.mode === 'play' && !hudWatching && window.innerWidth <= 640) {
+    const r = throwPanelEl.getBoundingClientRect();
+    if (r.width > window.innerWidth * 0.7) target = Math.max(0, window.innerHeight - r.top) * PANEL_SHIFT_SHARE;
+  }
+  const next = Math.abs(target - panelShift) < 0.5 ? target : panelShift + (target - panelShift) * (1 - Math.exp(-dt * 9));
+  if (next === panelShift && (next !== 0) === Boolean(camera.view?.enabled)) return;
+  panelShift = next;
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  if (panelShift < 0.5) camera.clearViewOffset();
+  else camera.setViewOffset(w, h, 0, panelShift, w, h);
+}
+
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
+  if (camera.view?.enabled) camera.setViewOffset(window.innerWidth, window.innerHeight, 0, panelShift, window.innerWidth, window.innerHeight);
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
   if (isMapOpen()) {
