@@ -5981,6 +5981,78 @@ function playSongbird() {
 
 let lastAmbientGainT = -1;
 
+// Traffic on the highway over the Riverfront's first tee: a low rumble that
+// grows as the camera nears the deck, and now and then a car going over.
+const HIGHWAY = SOLIDS.find((s) => s.look === 'overpass') || null;
+let trafficGain = null;
+let lastTrafficT = -1;
+let nextCarTime = 0;
+
+function highwayNearness() {
+  if (!HIGHWAY || state.mode !== 'play' || state.courseId !== HIGHWAY.course) return 0;
+  const dx = Math.max(0, Math.abs(camera.position.x - HIGHWAY.x) - HIGHWAY.hw);
+  const dz = Math.max(0, Math.abs(camera.position.z - HIGHWAY.z) - HIGHWAY.hd);
+  return THREE.MathUtils.clamp(1 - Math.hypot(dx, dz) / 80, 0, 1);
+}
+
+function startTraffic() {
+  const src = audioCtx.createBufferSource();
+  src.buffer = noiseBuffer();
+  src.loop = true;
+  const lp = audioCtx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = 160;
+  lp.Q.value = 0.7;
+  trafficGain = audioCtx.createGain();
+  trafficGain.gain.setValueAtTime(0, audioCtx.currentTime);
+  src.connect(lp).connect(trafficGain).connect(sfxDest());
+  src.start(audioCtx.currentTime, Math.random() * 1.5);
+}
+
+function playCarPass(near) {
+  const t0 = audioCtx.currentTime;
+  const dur = 1.5 + Math.random() * 0.8;
+  const src = audioCtx.createBufferSource();
+  src.buffer = noiseBuffer();
+  const bp = audioCtx.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.Q.value = 1.2;
+  bp.frequency.setValueAtTime(260, t0);
+  bp.frequency.linearRampToValueAtTime(620 + Math.random() * 220, t0 + dur * 0.5);
+  bp.frequency.linearRampToValueAtTime(280, t0 + dur);
+  const g = audioCtx.createGain();
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(0.05 * near, t0 + dur * 0.5);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  let out = g;
+  if (audioCtx.createStereoPanner) {
+    const pan = audioCtx.createStereoPanner();
+    const side = Math.random() < 0.5 ? -1 : 1;
+    pan.pan.setValueAtTime(-0.7 * side, t0);
+    pan.pan.linearRampToValueAtTime(0.7 * side, t0 + dur);
+    g.connect(pan);
+    out = pan;
+  }
+  src.connect(bp).connect(g);
+  out.connect(sfxDest());
+  src.start(t0, Math.random());
+  src.stop(t0 + dur + 0.05);
+}
+
+function tickTraffic(t) {
+  if (t - lastTrafficT < 0.1) return;
+  lastTrafficT = t;
+  const near = highwayNearness();
+  if (near > 0 && !trafficGain) startTraffic();
+  if (trafficGain) trafficGain.gain.setTargetAtTime(0.045 * near * near, audioCtx.currentTime, 0.4);
+  if (near < 0.35) {
+    nextCarTime = Math.max(nextCarTime, t + 0.8);
+  } else if (t > nextCarTime) {
+    nextCarTime = t + 2.5 + Math.random() * 5;
+    playCarPass(near);
+  }
+}
+
 function tickAmbientSounds(t) {
   if (!audioCtx || audioCtx.state !== 'running') return;
   if (!ambientBreezeNode) startAmbience();
@@ -5996,6 +6068,7 @@ function tickAmbientSounds(t) {
     // City sparrows outside; none in the mall.
     if (!activeCourse().indoor) playSongbird();
   }
+  tickTraffic(t);
 }
 
 function playWhoosh() {
