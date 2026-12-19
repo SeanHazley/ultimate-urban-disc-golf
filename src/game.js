@@ -4798,7 +4798,13 @@ function beginHoleTour() {
   camera.lookAt(camLook);
 }
 
+// A Space or Enter pressed to skip a flyover that has just ended (or a second
+// tap after skipping one) is not a throw: a tap of the meter throws a dribble.
+const TOUR_KEY_GRACE_MS = 400;
+let tourEndedAt = -Infinity;
+
 function cancelHoleTour() {
+  if (holeTour.active) tourEndedAt = performance.now();
   holeTour.active = false;
   holeTour.cameraCurve = null;
   holeTour.lookCurve = null;
@@ -6989,6 +6995,7 @@ window.addEventListener('keydown', (e) => {
       updatePreview();
       return;
     }
+    if (performance.now() - tourEndedAt < TOUR_KEY_GRACE_MS) return;
     if (e.code === 'Space') {
       startCharge();
       return;

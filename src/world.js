@@ -2124,13 +2124,15 @@ export function createWorld(scene) {
     const cfg = COURSE_THEMES[currentThemeId] || COURSE_THEMES.riverfront;
     for (const e of nightLitMats) {
       e.mat.emissiveIntensity = isGlow ? e.night : isSunset ? e.dusk : e.day;
+      if (e.tint) e.mat.color.setHex(e.tint[isGlow ? 2 : isSunset ? 1 : 0]);
     }
     if (cfg.indoor) {
-      // The mall keeps its lights on whatever the sky is doing.
-      ambientLight.intensity = isGlow ? 0.5 : isSunset ? 0.56 : cfg.ambient;
+      // The mall keeps its lights on whatever the sky is doing; after hours
+      // they run lower and the shopfronts carry the glow.
+      ambientLight.intensity = isGlow ? 0.4 : isSunset ? 0.56 : cfg.ambient;
       hemiLight.color.setHex(isGlow ? 0xffe2c0 : cfg.hemiSky);
       hemiLight.groundColor.setHex(cfg.hemiGround);
-      hemiLight.intensity = isGlow ? 0.8 : cfg.hemiIntensity;
+      hemiLight.intensity = isGlow ? 0.66 : cfg.hemiIntensity;
       scene.environmentIntensity = isGlow ? 0.35 : cfg.envIntensity;
     }
   }
@@ -2981,7 +2983,9 @@ export function createWorld(scene) {
     const ceilMat = nightLit(std({ map: ceilTex, emissiveMap: ceilTex, emissive: 0xffffff, roughness: 0.9 }), 0.28, 0.32, 0.5);
     const skyTex = makeSkylightTex();
     const skyMat = std({ map: skyTex, emissiveMap: skyTex, emissive: 0xffffff, emissiveIntensity: 0.55, roughness: 0.2, side: THREE.DoubleSide });
-    nightLitMats.push({ mat: skyMat, day: 0.62, dusk: 0.35, night: 0.04 });
+    // The glazing shows the sky above it: pale by day, warm at sunset, night
+    // blue for a glow round.
+    nightLitMats.push({ mat: skyMat, day: 0.62, dusk: 0.35, night: 0.04, tint: [0xffffff, 0xffc49c, 0x1c2a4c] });
     const glassMat = std({ color: 0xbfe6ee, transparent: true, opacity: 0.26, roughness: 0.05, metalness: 0.1, side: THREE.DoubleSide, depthWrite: false });
     const handrailMat = std({ color: 0xc8ccd0, roughness: 0.25, metalness: 0.85 });
     const woodMat = std({ color: 0x8a5a34, roughness: 0.7 });
