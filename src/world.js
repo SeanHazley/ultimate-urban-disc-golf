@@ -865,6 +865,22 @@ function makeOverpassUnderTex(lit = false) {
   });
 }
 
+// An escalator step seen from above, one per tile (0.4 m): grooved metal
+// cleats running with the travel and a yellow edge where one step meets the
+// next.
+function makeTreadTex() {
+  return rectTex(64, 64, (ctx, W) => {
+    ctx.fillStyle = '#44474c';
+    ctx.fillRect(0, 0, W, W);
+    ctx.fillStyle = '#2a2c30';
+    for (let x = 1; x < W; x += 4) ctx.fillRect(x, 0, 2, W);
+    ctx.fillStyle = '#d8b02a';
+    ctx.fillRect(0, 0, W, 4);
+    ctx.fillStyle = '#141518';
+    ctx.fillRect(0, 4, W, 3);
+  });
+}
+
 // Concrete steps, one tread per 0.3 m (a 1.2 m repeat).
 function makeStairTex() {
   return rectTex(128, 128, (ctx, W) => {
@@ -2983,7 +2999,7 @@ export function createWorld(scene) {
   // THE MALL
   // =========================================================================
   let fountainNormal = null;
-  const mallAnim = { carousel: null, elevatorCab: null, jets: [] };
+  const mallAnim = { carousel: null, elevatorCab: null, jets: [], escalators: [] };
   courseBuilders.mall = () => {
     const cid = 'mall';
     const g = courseGroups[cid];
@@ -3195,7 +3211,8 @@ export function createWorld(scene) {
     }
 
     // --- Escalators -------------------------------------------------------------------------------
-    const stepMat = std({ color: 0x3a3c40, roughness: 0.5, metalness: 0.6 });
+    const ESC_STEP = 0.4;
+    mallAnim.escalators = [];
     const escSideMat = std({ color: 0xb8bec4, roughness: 0.3, metalness: 0.8 });
     const topY = MALL.balconyY1;
     for (const e of ESCALATORS) {
@@ -3212,10 +3229,15 @@ export function createWorld(scene) {
       body.position.y = -0.5;
       body.castShadow = true;
       grp.add(body);
-      const steps = new THREE.Mesh(unitBox, stepMat);
+      // The steps move: up toward the balcony (the group's +z end) or down.
+      const tread = makeTreadTex();
+      tread.repeat.set(1, L / ESC_STEP);
+      const steps = new THREE.Mesh(unitBox, std({ map: tread, roughness: 0.5, metalness: 0.6 }));
       steps.scale.set(w - 0.1, 0.06, L);
       steps.position.y = -0.02;
+      steps.userData.noBatch = true;
       grp.add(steps);
+      mallAnim.escalators.push({ tex: tread, dir: e.up ? 1 : -1 });
       for (const sx of [-w / 2 - 0.05, w / 2 + 0.05]) {
         const gl = new THREE.Mesh(unitBox, glassMat);
         gl.scale.set(0.04, 0.95, L);
@@ -4018,6 +4040,9 @@ export function createWorld(scene) {
           fountainNormal.offset.x = (t * 0.05) % 1;
           fountainNormal.offset.y = (t * 0.04) % 1;
         }
+        // Escalator steps at 0.5 m/s, one 0.4 m step per tile. On the top face
+        // +z (up the escalator) is -v, so a rising offset carries them up.
+        for (const es of mallAnim.escalators) es.tex.offset.y = (t * 1.25 * es.dir) % 1;
         if (mallAnim.carousel) {
           mallAnim.carousel.rotation.y = t * 0.28;
           for (const horse of mallAnim.carousel.children) {
