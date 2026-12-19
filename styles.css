@@ -3021,8 +3021,9 @@ body.perf-mode #flight-telemetry {
 .coach {
   position: fixed;
   left: 16px;
-  top: 50%;
-  transform: translateY(-50%);
+  /* Under the top bar (the script keeps --topbar-bottom), clear of the
+     thrower, who stands left of centre in the aim view. */
+  top: calc(var(--topbar-bottom, 72px) + 10px);
   z-index: 55;
   width: min(330px, calc(100vw - 32px));
   padding: 13px 15px 14px;
@@ -3039,8 +3040,8 @@ body.perf-mode #flight-telemetry {
 }
 .coach.hidden { display: none; }
 .coach.bump { animation: coach-bump 0.4s ease-out; }
-@keyframes coach-in { from { opacity: 0; transform: translate(-14px, -50%); } }
-@keyframes coach-bump { 40% { transform: translate(6px, -50%); } }
+@keyframes coach-in { from { opacity: 0; transform: translateX(-14px); } }
+@keyframes coach-bump { 40% { transform: translateX(6px); } }
 .coach-top { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
 .coach-kicker { font: 700 10px/1 var(--f-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--blaze); }
 .coach-steps { flex: 1; display: flex; gap: 4px; }

@@ -7950,7 +7950,7 @@ function frame(now) {
     shakeAmt = 0;
   }
 
-  updatePanelViewShift(rawDt);
+  updateHudLayout(rawDt);
   renderer.render(scene, camera);
 
   if (sx !== 0 || sy !== 0) {
@@ -8004,7 +8004,22 @@ const windChipEl = document.getElementById('wind-chip');
 const camControlsEl = document.getElementById('cam-controls');
 let panelShift = 0;
 let camTop = -1;
-function updatePanelViewShift(dt) {
+let topbarBottom = -1;
+function updateHudLayout(dt) {
+  // The tutorial card sits under the top bar's chips above it, at the left
+  // (the bar's right end, the buttons, may wrap lower), however they wrap.
+  if (topbarEl && state.mode === 'play') {
+    let low = 0;
+    for (const el of topbarEl.children) {
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.left < 360) low = Math.max(low, r.bottom);
+    }
+    const b = Math.round(low || topbarEl.getBoundingClientRect().bottom);
+    if (b !== topbarBottom) {
+      topbarBottom = b;
+      document.documentElement.style.setProperty('--topbar-bottom', `${b}px`);
+    }
+  }
   let target = 0;
   if (state.mode === 'play' && window.innerWidth <= 640) {
     // The camera icons sit beside the wind chip, wherever the top bar wraps
