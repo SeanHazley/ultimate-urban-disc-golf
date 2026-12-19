@@ -2130,6 +2130,8 @@ export function createWorld(scene) {
   const courseGroups = {};
   const basketsByCourse = {};
   const teeRibbonsByCourse = {};
+  // Where each hole's tee sign stands, for its contact shadow.
+  const teeSignAt = new Map();
   const pendingSignFaces = {};
   const collidersByCourse = {};
   const nightLitMats = [];
@@ -3671,18 +3673,23 @@ export function createWorld(scene) {
     const windRibbon = new THREE.Mesh(windRibbonGeo, windRibbonMat);
     windRibbon.position.set(0, 1.65, -0.05);
     signGroup.add(windRibbon);
-    // Beside the tee, clear of walls, fences and posts. In the cage and the
-    // narrow halls fall back closer in, then behind on the side away from the
-    // tour camera (which starts behind and to the right).
+    // Beside the tee, clear of walls, fences and posts, on the aim camera's
+    // side (it stands behind the tee on the -side, with the thrower left of
+    // centre), so the sign stands in the shot right of the thrower. In the
+    // cage and the narrow halls fall back closer in, then behind the tee on
+    // the side away from the camera: on its own side, a sign there would
+    // stand a metre in front of the lens.
     const sideX = Math.cos(yaw);
     const sideZ = -Math.sin(yaw);
     const fwdX = Math.sin(yaw);
     const fwdZ = Math.cos(yaw);
-    const signSpots = [[2.2, 0], [-2.2, 0], [1.6, -0.4], [-1.6, -0.4], [-1.5, -2.5], [1.5, -2.5]];
+    const signSpots = [[-2.2, 0], [2.2, 0], [-1.6, -0.4], [1.6, -0.4], [1.5, -2.5], [-1.5, -2.5]];
     const signClear = (x, z) => COURSE.isSafeLie(x, z) && !COURSE.solidAt(x, z, 0.5) && !COURSE.postAt(x, z, 0.5);
     const [signS, signF] = signSpots.find(([s, f]) => signClear(h.tee[0] + sideX * s + fwdX * f, h.tee[2] + sideZ * s + fwdZ * f)) || signSpots[0];
     signGroup.position.set(h.tee[0] + sideX * signS + fwdX * signF, 0, h.tee[2] + sideZ * signS + fwdZ * signF);
-    signGroup.rotation.y = yaw + Math.PI - 0.28;
+    // Facing back down the tee, turned a little toward the aim camera.
+    signGroup.rotation.y = yaw + Math.PI + 0.28;
+    teeSignAt.set(h, [signGroup.position.x, signGroup.position.z]);
     cg.add(signGroup);
     teeRibbonsByCourse[cid].push({ ribbon: windRibbon, baseYaw: signGroup.rotation.y });
   }
@@ -3723,8 +3730,8 @@ export function createWorld(scene) {
       if (s.course === cid && s.look === 'column') entries.push([s.x, s.z, Math.max(0.5, s.hw * 1.45)]);
     }
     for (const h of HOLES_BY_COURSE[cid] || []) {
-      const yaw = holeYaw(h);
-      entries.push([h.tee[0] + Math.cos(yaw) * 2.0, h.tee[2] - Math.sin(yaw) * 2.0, 0.6]);
+      const at = teeSignAt.get(h);
+      if (at) entries.push([at[0], at[1], 0.6]);
     }
     if (!entries.length) return;
     const aoMesh = new THREE.InstancedMesh(contactAoGeo, contactAoMat, entries.length);

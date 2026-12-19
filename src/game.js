@@ -4766,14 +4766,27 @@ function fairwayCurve(points) {
     : new THREE.CatmullRomCurve3(points, false, 'centripetal');
 }
 
+// The aim camera stands 3.55 m behind the thrower and this far to the side,
+// with the thrower left of centre: the shot panel takes the right of the
+// screen, and from the other shoulder the thrower stood wholly behind it on a
+// 1024-wide window. A phone held upright sees only ~23 degrees across, and
+// the full step put the thrower out of the picture, so it narrows with the
+// screen: 1.35 m on a wide screen, 0.4 m on a phone.
+function aimCamSide() {
+  return 1.35 * THREE.MathUtils.clamp(camera.aspect * camera.aspect, 0.3, 1);
+}
+
 function beginHoleTour() {
   const h = currentHole();
   const target = h.corner || h.basket;
   const yaw = Math.atan2(target[0] - h.tee[0], target[2] - h.tee[2]);
+  // From where the aim camera will stand, so the flyover begins on the same
+  // shoulder it ends on.
+  const side = aimCamSide();
   const start = new THREE.Vector3(
-    h.tee[0] - Math.sin(yaw) * 3.55 + Math.cos(yaw) * 1.35,
+    h.tee[0] - Math.sin(yaw) * 3.55 - Math.cos(yaw) * side,
     1.52,
-    h.tee[2] - Math.cos(yaw) * 3.55 - Math.sin(yaw) * 1.35
+    h.tee[2] - Math.cos(yaw) * 3.55 + Math.sin(yaw) * side
   );
 
   const route = [new THREE.Vector3(h.tee[0], 1.05, h.tee[2])];
@@ -7458,12 +7471,7 @@ function updateCamera(dt) {
     camEaseT = Math.max(0, camEaseT - dt);
   }
   const yaw = facingYaw();
-  // Over the shoulder, with the thrower left of centre: the shot panel takes
-  // the right of the screen, and on a 1024-wide window the thrower stood
-  // wholly behind it. 1.35 m to the side on a wide screen; a phone held
-  // upright sees only ~23 degrees across, and that step put the thrower out
-  // of the picture, so the side step narrows with the screen.
-  const side = 1.35 * THREE.MathUtils.clamp(camera.aspect * camera.aspect, 0.3, 1);
+  const side = aimCamSide();
   const tx = thrower.position.x - Math.sin(yaw) * 3.55 - Math.cos(yaw) * side;
   const tz = thrower.position.z - Math.cos(yaw) * 3.55 + Math.sin(yaw) * side;
   const lx = thrower.position.x + Math.sin(yaw) * 12;
