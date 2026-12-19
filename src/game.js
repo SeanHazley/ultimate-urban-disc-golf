@@ -1570,9 +1570,7 @@ function activeHoles() {
 }
 
 function relScore(total, par) {
-  const d = total - par;
-  if (d === 0) return 'E';
-  return d > 0 ? `+${d}` : String(d);
+  return formatRelDiff(total - par);
 }
 
 function shotType(dist) {
@@ -5607,10 +5605,13 @@ function spotInsideTree(x, z) {
 }
 
 // The stance and the follow camera (3.6 m back, 1.35 m to the side, facing the
-// basket) both need open air.
-function stanceViewBlocked(x, z) {
-  const h = currentHole();
-  const yaw = Math.atan2(h.basket[0] - x, h.basket[2] - z);
+// way you throw: the basket, or the corner of a dogleg) both need open air.
+function stanceYaw(x, z) {
+  const a = holeAimPoint(currentHole(), { x, z });
+  return Math.atan2(a.x - x, a.z - z);
+}
+
+function stanceViewBlocked(x, z, yaw = stanceYaw(x, z)) {
   const sin = Math.sin(yaw);
   const cos = Math.cos(yaw);
   for (const back of [0, 1.8, 3.6]) {
@@ -5622,12 +5623,13 @@ function stanceViewBlocked(x, z) {
 
 let stanceBlockedByTree = false;
 function clearStance(lie) {
-  if (!stanceViewBlocked(lie.x, lie.z)) return null;
+  // Steps of a few metres don't change which way you face; work it out once.
+  const yaw = stanceYaw(lie.x, lie.z);
+  if (!stanceViewBlocked(lie.x, lie.z, yaw)) return null;
   stanceBlockedByTree = Boolean(_stanceBlocker && isTreeCollider(_stanceBlocker));
   const h = currentHole();
-  const toB = new THREE.Vector2(h.basket[0] - lie.x, h.basket[2] - lie.z);
-  const distB = toB.length();
-  toB.normalize();
+  const distB = Math.hypot(h.basket[0] - lie.x, h.basket[2] - lie.z);
+  const toB = new THREE.Vector2(Math.sin(yaw), Math.cos(yaw));
   const ANGLES = 24;
   for (let r = 0.75; r <= 12; r += 0.75) {
     let best = null;
@@ -5641,7 +5643,7 @@ function clearStance(lie) {
       if (r >= distB - 1) continue;
       const x = lie.x + ux * r;
       const z = lie.z + uz * r;
-      if (!isSafeLie(x, z) || stanceViewBlocked(x, z)) continue;
+      if (!isSafeLie(x, z) || stanceViewBlocked(x, z, yaw)) continue;
       if (dot > bestDot) {
         bestDot = dot;
         best = new THREE.Vector3(x, 0, z);
