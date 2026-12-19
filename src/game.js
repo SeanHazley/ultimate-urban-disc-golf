@@ -8085,6 +8085,8 @@ const sliderRowOf = (id) => () => document.getElementById(id)?.closest('.slider-
 
 // "dot" is the progress pip the step lights; "watch" names the value whose
 // change completes an action step, with the smallest change that counts.
+// Keyboard wording, or touch wording on a touch screen (styles.css swaps them).
+const keyOrTouch = (keys, touch) => `<span class="hint-key">${keys}</span><span class="hint-touch">${touch}</span>`;
 const TUTORIAL_STEPS = {
   intro: {
     dot: 0,
@@ -8096,7 +8098,7 @@ const TUTORIAL_STEPS = {
     dot: 1,
     title: 'Aim',
     body: () => 'The <b>dotted line</b> is where your disc will fly; the <b>ring</b> is where it lands. Turn until the line heads down the fairway.',
-    keys: 'Hold <kbd>A</kbd> <kbd>D</kbd> or <kbd>←</kbd> <kbd>→</kbd> · or drag on the ground',
+    keys: keyOrTouch('Hold <kbd>A</kbd> <kbd>D</kbd> or <kbd>←</kbd> <kbd>→</kbd> · or drag on the ground', 'Drag on the ground, or the Aim slider'),
     focus: sliderRowOf('arm-angle'),
     watch: () => throwState.angle,
     need: 2,
@@ -8109,7 +8111,7 @@ const TUTORIAL_STEPS = {
       const inHand = btn ? ` You're holding the <b>${btn.textContent}</b>.` : '';
       return `<b>Drivers</b> fly furthest but hook hard at the end. <b>Putters</b> are slow and true, for near the basket.${inHand} Pick one for this long first shot.`;
     },
-    keys: '<kbd>1</kbd>–<kbd>6</kbd> or click the bag',
+    keys: keyOrTouch('<kbd>1</kbd>–<kbd>6</kbd> or click the bag', 'Tap a disc in the bag'),
     focus: () => document.getElementById('disc-bag'),
     watch: () => discPicks,
     keep: 'Keep this disc',
@@ -8118,7 +8120,7 @@ const TUTORIAL_STEPS = {
     dot: 3,
     title: 'Tilt the disc',
     body: () => '<b>Disc angle</b> bends the flight. <b>Hyzer</b> and <b>anhyzer</b> curve opposite ways. Try both and watch the line bend, then settle near <b>Flat</b>.',
-    keys: '<kbd>Q</kbd> <kbd>E</kbd> · or the Disc angle slider',
+    keys: keyOrTouch('<kbd>Q</kbd> <kbd>E</kbd> · or the Disc angle slider', 'The Disc angle slider'),
     focus: sliderRowOf('disc-angle'),
     watch: () => throwState.hyzer,
     need: 6,
@@ -8127,7 +8129,7 @@ const TUTORIAL_STEPS = {
     dot: 4,
     title: 'Set the power',
     body: () => '<b>Power</b> sets the distance. Put the landing ring where you want to finish. The panel shows the estimate in feet.',
-    keys: 'Hold <kbd>W</kbd> <kbd>S</kbd> or <kbd>↑</kbd> <kbd>↓</kbd> · or the Power slider',
+    keys: keyOrTouch('Hold <kbd>W</kbd> <kbd>S</kbd> or <kbd>↑</kbd> <kbd>↓</kbd> · or the Power slider', 'The Power slider'),
     focus: sliderRowOf('power'),
     watch: () => throwState.power,
     need: 4,
@@ -8136,13 +8138,13 @@ const TUTORIAL_STEPS = {
     dot: 5,
     title: 'Throw it',
     body: () => '<b>Hold</b> to wind up: the meter fills. <b>Release on the white mark</b> for a perfect throw. Early or late throws short or long, and pulls your aim off line.',
-    keys: 'Hold <kbd>Space</kbd> or the button · <kbd>Enter</kbd> throws exactly on the mark',
+    keys: keyOrTouch('Hold <kbd>Space</kbd> or the button · <kbd>Enter</kbd> throws exactly on the mark', 'Hold the throw button; let go on the mark'),
     focus: () => document.getElementById('throw-btn'),
   },
   flight: {
     dot: 6,
     title: 'In the air',
-    body: () => 'The disc fades as it slows. Wind pushes it too (it is calm today). Right-drag orbits the camera; scroll zooms.',
+    body: () => `The disc fades as it slows. Wind pushes it too (it is calm today). ${keyOrTouch('Right-drag orbits the camera; scroll zooms.', 'The camera buttons orbit and zoom.')}`,
     keys: '',
   },
   again: {
@@ -8168,7 +8170,7 @@ const TUTORIAL_STEPS = {
     body: () => {
       const h = currentHole();
       const n = state.strokes;
-      return `<b>${n} throw${n === 1 ? '' : 's'}</b> on a par ${h.par}: ${resultName(n, h.par).toLowerCase()}. That's the whole game. Earn up to 3 stars per hole, and shoot under par to master a course. <b>M</b> opens the course map; <b>?</b> lists every key.`;
+      return `<b>${n} throw${n === 1 ? '' : 's'}</b> on a par ${h.par}: ${resultName(n, h.par).toLowerCase()}. That's the whole game. Earn up to 3 stars per hole, and shoot under par to master a course. ${keyOrTouch('<b>M</b> opens the course map; <b>?</b> lists every key.', '<b>Map</b> shows the whole course; <b>?</b> opens the Field Manual.')}`;
     },
     keys: '',
   },

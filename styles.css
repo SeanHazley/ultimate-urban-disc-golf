@@ -1313,7 +1313,8 @@ input[type='range']::-moz-range-thumb {
   .hint-key { display: none; }
   .hint-touch { display: inline; }
   .cam-btn kbd,
-  button kbd { display: none; }
+  button kbd,
+  .keys { display: none; }
   .cam-btn { min-height: 36px; }
 }
 
@@ -3083,7 +3084,9 @@ body.perf-mode #flight-telemetry {
   50% { outline-color: rgba(255, 107, 44, 0.25); outline-offset: 6px; }
 }
 @media (max-width: 640px) {
-  .coach { top: auto; bottom: 12px; transform: none; left: 8px; width: calc(100vw - 16px); }
+  /* At the top, over the top bar: the shot panel fills the foot of a phone,
+     and a coach there hid the sliders and the button it was pointing at. */
+  .coach { top: 8px; bottom: auto; transform: none; left: 8px; width: calc(100vw - 16px); }
   @keyframes coach-in { from { opacity: 0; } }
   @keyframes coach-bump { 40% { opacity: 0.6; } }
 }
