@@ -189,6 +189,32 @@ assert(
   `longest flight fits the preview budget (${longest.toFixed(2)} s of ${MAX_FLIGHT_SECONDS} s, worst: ${longestShot})`
 );
 
+// Resting on a raised floor (a bench top the caller reports), and dropping off it
+{
+  const f = createFlight({ x: 0, z: 0, yaw: 0, loftDeg: 20, hyzerDeg: 0, power: 30, dist: 8 });
+  f.pos.y = 0.9;
+  f.vel.x = 0;
+  f.vel.z = 0.6;
+  f.vel.y = -1;
+  f.floor = 0.54;
+  let status = 'fly';
+  for (let i = 0; i < 600 && status !== 'stop'; i++) status = stepFlight(f, 1 / 120);
+  assert(status === 'stop' && Math.abs(f.pos.y - 0.53) < 1e-6, `a disc set down on a bench top rests on it (y=${f.pos.y.toFixed(3)})`);
+
+  const g = createFlight({ x: 0, z: 0, yaw: 0, loftDeg: 20, hyzerDeg: 0, power: 30, dist: 8 });
+  g.pos.y = 0.54;
+  g.vel.x = 0;
+  g.vel.y = 0;
+  g.vel.z = 3;
+  g.rolling = true;
+  g.floor = 0.54;
+  stepFlight(g, 1 / 120);
+  g.floor = undefined; // slid past the edge
+  let st = 'roll';
+  for (let i = 0; i < 600 && st !== 'stop'; i++) st = stepFlight(g, 1 / 120);
+  assert(st === 'stop' && g.pos.y < 0.06, `sliding off the edge it drops to the ground (y=${g.pos.y.toFixed(3)})`);
+}
+
 console.log(
   JSON.stringify(
     {

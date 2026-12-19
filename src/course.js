@@ -790,9 +790,20 @@ export function solidAtHeight(x, y, z, pad = 0) {
 
 /** Moves a ground point out of any standing solid (so the thrower never stands in a wall). */
 export function clearOfSolids(p, pad = 0.5) {
-  for (let iter = 0; iter < 4; iter++) {
+  for (let iter = 0; iter < 6; iter++) {
     const s = solidAt(p.x, p.z, pad);
-    if (!s) return p;
+    if (!s) {
+      // A table, bin or planter: step back from it along the way you came at it.
+      const q = postAt(p.x, p.z, pad);
+      if (!q) return p;
+      const dx = p.x - q.x;
+      const dz = p.z - q.z;
+      const len = Math.hypot(dx, dz);
+      const r = q.r + pad + 0.02;
+      p.x = q.x + (len > 1e-4 ? dx / len : 1) * r;
+      p.z = q.z + (len > 1e-4 ? dz / len : 0) * r;
+      continue;
+    }
     toLocal(s, p.x, p.z, _l);
     const ex = s.hw + pad - Math.abs(_l.x);
     const ez = s.hd + pad - Math.abs(_l.z);
@@ -802,6 +813,22 @@ export function clearOfSolids(p, pad = 0.5) {
     p.z = s.z - _l.x * s.sin + _l.z * s.cos;
   }
   return p;
+}
+
+/**
+ * The top of a low box (a bench, a planter, a parked car) under x/z that is no
+ * higher than yMax, for a disc coming down onto it to rest on; null if none.
+ */
+export function slideTopUnder(x, z, yMax) {
+  const list = solidsNear(x, z);
+  let best = null;
+  for (let i = 0; i < list.length; i++) {
+    const s = list[i];
+    if (s.top !== 'slide' || s.y1 > yMax || (best && s.y1 <= best.y1)) continue;
+    toLocal(s, x, z, _l);
+    if (Math.abs(_l.x) < s.hw && Math.abs(_l.z) < s.hd) best = s;
+  }
+  return best;
 }
 
 export function postAt(x, z, pad = 0) {

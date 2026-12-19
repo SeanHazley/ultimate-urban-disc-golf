@@ -255,11 +255,14 @@ export function updateAxes(f) {
   }
 }
 
+// `f.floor`, when the caller sets it, is the height the disc rests at where
+// it is: the top of a bench or a parked car it has come down on. The ground
+// (GROUND) everywhere else.
 function settle(f) {
   f.vel.x = 0;
   f.vel.y = 0;
   f.vel.z = 0;
-  f.pos.y = 0.05;
+  f.pos.y = (f.floor ?? GROUND) - 0.01;
   f.rolling = false;
   return 'stop';
 }
@@ -268,6 +271,12 @@ function settle(f) {
 function groundStep(f, dt) {
   const v = f.vel;
   const p = f.pos;
+  const floor = f.floor ?? GROUND;
+  if (p.y > floor + 0.02) {
+    // Slid off the edge of what it was resting on: it drops.
+    f.rolling = false;
+    return 'fly';
+  }
   const sp = Math.hypot(v.x, v.z);
   if (sp < 0.4) return settle(f);
   const friction = f.friction || ROLL_FRICTION;
@@ -277,7 +286,7 @@ function groundStep(f, dt) {
   v.z *= keep;
   p.x += v.x * dt;
   p.z += v.z * dt;
-  p.y = GROUND;
+  p.y = floor;
   return 'roll';
 }
 
@@ -306,6 +315,7 @@ function advance(f, dt, wind) {
   const v = f.vel;
   const p = f.pos;
   if (f.rolling) return groundStep(f, dt);
+  const floor = f.floor ?? GROUND;
 
   updateAxes(f);
 
@@ -336,7 +346,7 @@ function advance(f, dt, wind) {
     const cd = (CD0 + CD_INDUCED * da * da) * (1 - sCoeff) + (0.08 + 1.9 * sa * sa) * sCoeff;
     // Ground effect: aerodynamic cushion within 1 disc diameter (~0.75m) of the surface
     // increases effective lift and reduces induced drag for realistic low glide and skips.
-    const ge = clamp(1 - (p.y - GROUND) / 0.75, 0, 1);
+    const ge = clamp(1 - (p.y - floor) / 0.75, 0, 1);
     const clEff = cl * (1 + 0.16 * ge) * (f.glideMul || 1);
     const cdEff = cd * (1 - 0.20 * ge) * (f.dragMul || 1);
     const q = AERO * vAir * vAir;
@@ -380,8 +390,8 @@ function advance(f, dt, wind) {
   p.y += v.y * dt;
   p.z += v.z * dt;
 
-  if (p.y < GROUND) {
-    p.y = GROUND;
+  if (p.y < floor) {
+    p.y = floor;
     if (v.y <= 0) {
       const horiz = Math.hypot(v.x, v.z);
       const descent = Math.atan2(-v.y, Math.max(horiz, 1e-4));

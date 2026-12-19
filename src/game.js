@@ -23,6 +23,7 @@ import {
   postAt,
   ceilingAt,
   clearOfSolids,
+  slideTopUnder,
   solidContact,
   SOLID_BOUNCE,
   feet,
@@ -31,7 +32,7 @@ import {
 } from './course.js';
 import { createWorld } from './world.js';
 import * as FLIGHT_MOD from './flight.js';
-import { createFlight, stepFlight, powerForDistance, MAX_FLIGHT_SECONDS, MAX_POWER } from './flight.js';
+import { createFlight, stepFlight, powerForDistance, MAX_FLIGHT_SECONDS, MAX_POWER, GROUND } from './flight.js';
 import { createMusicEngine, COURSE_TRACKS } from './music.js';
 import { createPlatform } from './platform.js';
 
@@ -1594,8 +1595,15 @@ function guideFlightEnds(p, f) {
   if (f && f.roofOut) return true;
   if (!inPark(p.x, p.z)) return true;
   if (isInWater(p.x, p.z)) return p.y < 0.25;
-  if (p.y < OB_LAND_Y && obZoneAt(p.x, p.z)) return true;
+  if (downInOb(p, f)) return true;
   return false;
+}
+
+// Down out of bounds: on the ground there, or resting on something standing
+// there (the lie is under the disc).
+function downInOb(p, f) {
+  const low = p.y < OB_LAND_Y || (f && f.floor > GROUND && p.y < f.floor + 0.05);
+  return low && Boolean(obZoneAt(p.x, p.z));
 }
 
 // Missing the mandatory side of a mando ends the throw, as in the flight loop.
@@ -2427,9 +2435,42 @@ function wallKick(f, s, salt) {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
+// Low things a disc can come to rest on, as it would: a bench, a planter, a
+// parked car, a table or the lid of a bin. A thin post or railing it can't.
+const TOP_REACH = 2.2;
+const TOP_FRICTION = { car: 2.6, metal: 2.8, glass: 2.4, wood: 3.4, stone: 3.6, concrete: 3.6 };
+let _restMat = null;
+function restHeightUnder(p) {
+  _restMat = null;
+  if (p.y > TOP_REACH) return GROUND;
+  let top = -1;
+  const s = slideTopUnder(p.x, p.z, p.y - GROUND + 0.03);
+  if (s) {
+    top = s.y1;
+    _restMat = s.mat;
+  }
+  if (world.queryColliders) {
+    world.queryColliders(p.x, p.z, 0.05, (c) => {
+      if (!c.mat || c.canopyR || c.r < 0.2 || c.h <= top || c.h > p.y - GROUND + 0.03) return false;
+      const dx = p.x - c.x;
+      const dz = p.z - c.z;
+      if (dx * dx + dz * dz < c.r * c.r) {
+        // Sit a touch higher than a post's reach so it doesn't knock the disc off.
+        top = c.h + 0.02;
+        _restMat = c.mat;
+      }
+      return false;
+    });
+  }
+  return top < 0 ? GROUND : top + GROUND;
+}
+
 function stepThrow(f, dt = FLIGHT_DT, wind = state.wind) {
+  f.floor = restHeightUnder(f.pos);
   // Ground friction is only read near or on the ground (skip terrain lookup while airborne)
-  if (f.rolling || f.pos.y < 0.28) {
+  if (f.floor > GROUND) {
+    if (f.rolling || f.pos.y < f.floor + 0.22) f.friction = TOP_FRICTION[_restMat] || 3.4;
+  } else if (f.rolling || f.pos.y < 0.28) {
     const surf = getSurfaceType(f.pos.x, f.pos.z);
     f.friction = SURFACE_FRICTION[surf] || 3.9;
   }
@@ -7481,7 +7522,7 @@ function frame(now) {
       } else if (!insidePark) {
         settleLie('ob');
         settled = true;
-      } else if (py < OB_LAND_Y && obZoneNow) {
+      } else if (obZoneNow && (py < OB_LAND_Y || (f.floor > GROUND && py < f.floor + 0.05))) {
         settleLie('ob', obZoneNow.label);
         settled = true;
       } else {

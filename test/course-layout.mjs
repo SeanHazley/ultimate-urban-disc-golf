@@ -26,6 +26,7 @@ const {
   coursePar,
   holeAimPoint,
   postAt,
+  slideTopUnder,
 } = COURSE;
 
 let failed = 0;
@@ -41,7 +42,7 @@ function assert(cond, msg) {
 // 1. Exports the game relies on
 for (const exp of [
   'COURSES', 'HOLES', 'ALL_HOLES', 'SOLIDS', 'POSTS', 'OB_ZONES', 'LAWNS', 'URBAN_ZONES', 'URBAN_WATER',
-  'SOLID_BOUNCE', 'solidContact', 'solidAt', 'solidAtHeight', 'ceilingAt', 'clearOfSolids', 'obZoneAt',
+  'SOLID_BOUNCE', 'solidContact', 'solidAt', 'solidAtHeight', 'ceilingAt', 'clearOfSolids', 'slideTopUnder', 'obZoneAt',
   'holePath', 'holeDistance', 'holeYaw', 'holeAimPoint', 'isInWater', 'inPark', 'isSafeLie',
   'SURFACE_FRICTION', 'getSurfaceType', 'feet', 'distToSegment', 'COURSE_PAR', 'coursePar',
 ]) {
@@ -201,6 +202,20 @@ function throwAt(opts, steps = 4000) {
   const p = { x: 869.6, z: 0 };
   clearOfSolids(p, 0.45);
   assert(!solidAt(p.x, p.z, 0.4) && p.x > 870, `a lie inside the end wall is moved clear (x ${p.x.toFixed(2)})`);
+}
+
+// 8b. A disc can rest on a low box (bench, planter, car); the lie is beside it
+{
+  const planter = SOLIDS.find((s) => s.course === 'mall' && s.mat === 'stone' && s.y1 < 1);
+  assert(slideTopUnder(planter.x, planter.z, planter.y1 + 0.02) === planter, 'a disc coming down on a planter rests on it');
+  assert(slideTopUnder(planter.x, planter.z, planter.y1 - 0.1) === null, 'a disc below a planter top does not rest on it');
+  assert(slideTopUnder(planter.x + planter.hw + 0.05, planter.z, 2) === null, 'a disc just past a planter edge does not rest on it');
+  const wall = SOLIDS.find((s) => s.top === 'ob');
+  assert(slideTopUnder(wall.x, wall.z, wall.y1 + 1) === null, 'a roof or a wall top is never a resting place');
+  const table = POSTS.find((p) => p.course === 'mall' && p.mat === 'wood' && p.r > 0.7 && p.h < 1);
+  const lie = { x: table.x + 0.2, z: table.z };
+  clearOfSolids(lie, 0.45);
+  assert(!postAt(lie.x, lie.z, 0.4), `a lie under a table is moved beside it (${Math.hypot(lie.x - table.x, lie.z - table.z).toFixed(2)} m out)`);
 }
 
 // 9. Doglegs aim where a player would: at the corner until the basket is in sight
