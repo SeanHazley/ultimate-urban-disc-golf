@@ -2699,6 +2699,16 @@ td.dim {
 
 @media (max-height: 760px) {
   #throw-panel { padding-bottom: 10px; }
+  /* The panel scrolls on a short screen (a phone held sideways): keep the
+     release meter and the throw button pinned to its foot, over the sliders. */
+  .throw-dock {
+    position: sticky;
+    bottom: -12px;
+    z-index: 2;
+    margin: 0 -13px -12px;
+    padding: 0 13px 12px;
+    background: rgb(16, 25, 19);
+  }
   .hint { display: none; }
   .slider-row { margin-bottom: 7px; }
   .keys { display: none; }
