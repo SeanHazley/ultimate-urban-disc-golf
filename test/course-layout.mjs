@@ -302,6 +302,20 @@ function throwAt(opts, steps = 4000) {
   }
 }
 
+// 10f. Garage columns are square, as drawn: a disc just inside a corner meets
+// one, and a hit on a face sends it straight back.
+{
+  const cols = SOLIDS.filter((s) => s.look === 'column');
+  assert(cols.length === 4 * 14 && !POSTS.some((p) => p.look === 'column'), `${cols.length} square garage columns, none left as round posts`);
+  const c = cols[0];
+  const corner = solidAt(c.x + c.hw - 0.02, c.z + c.hd - 0.02, 0);
+  assert(corner === c, 'a column has its corners');
+  // Straight at the middle of a face: back off it along the same line.
+  const { hits } = throwAt({ x: c.x, y: 1.2, z: c.z + 5, yaw: Math.PI, power: 40, loftDeg: 0 }, 600);
+  const hit = hits.find((h) => h.solid === c);
+  assert(hit && hit.kind === 'side' && hit.vel.z > 0 && Math.abs(hit.vel.x) < 0.5 * hit.vel.z, `a disc thrown at a column's face comes straight back (${hit ? `${hit.vel.x.toFixed(2)}, ${hit.vel.z.toFixed(2)}` : 'no hit'})`);
+}
+
 // 10e. Food-court tables collide as drawn: the top at its own radius, and four
 // stools around it with room for a disc between them.
 {

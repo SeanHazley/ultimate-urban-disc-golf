@@ -215,9 +215,16 @@ solid(RF, GARAGE.x0, GARAGE.gateX0, GARAGE.z1, GARAGE.z1 + 0.4, 0, GARAGE.ceilin
 solid(RF, GARAGE.gateX1, GARAGE.x1, GARAGE.z1, GARAGE.z1 + 0.4, 0, GARAGE.ceiling, 'concrete', { look: 'garageWall' });
 solid(RF, GARAGE.x0 - 0.4, GARAGE.x0, GARAGE.z0 - 0.4, GARAGE.z1 + 0.4, 0, GARAGE.ceiling, 'concrete', { look: 'garageWall' });
 solid(RF, GARAGE.x1, GARAGE.x1 + 0.4, GARAGE.z0 - 0.4, GARAGE.z1 + 0.4, 0, GARAGE.ceiling, 'concrete', { look: 'garageWall' });
+// Square columns, floor to ceiling. They collide square, as drawn: a round
+// post left their corners 0.15 m of concrete a disc flew through, and turned
+// a hit on a flat face into a glance off a curve.
 export const GARAGE_COLUMNS_X = [-384, -370, -354, -340];
+export const GARAGE_COLUMN_HALF = 0.36;
 for (const cx of GARAGE_COLUMNS_X) {
-  for (let cz = 1; cz <= 118; cz += 9) post(RF, cx, cz, 0.36, GARAGE.ceiling, 'column', 'concrete');
+  for (let cz = 1; cz <= 118; cz += 9) {
+    const h = GARAGE_COLUMN_HALF;
+    solid(RF, cx - h, cx + h, cz - h, cz + h, 0, GARAGE.ceiling, 'concrete', { look: 'column' });
+  }
 }
 // Parked cars, nose in, in four rows. A fixed pattern leaves some stalls empty.
 // Each collides as it is drawn: the body (hood to trunk) 0.98 m high, and the

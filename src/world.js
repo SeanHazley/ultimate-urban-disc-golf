@@ -2809,6 +2809,9 @@ export function createWorld(scene) {
         case 'garageWall':
           solidBox(g, s, concreteMat, 4);
           break;
+        case 'column':
+          solidBox(g, s, concreteMat, 2);
+          break;
         case 'parkBench':
           makeBenchFor(g, s);
           break;
@@ -2923,8 +2926,6 @@ export function createWorld(scene) {
         add(g, new THREE.CylinderGeometry(p.r, p.r * 0.94, p.h, 24), furn.concrete, p.x, p.h / 2, p.z);
         add(g, new THREE.CylinderGeometry(p.r - 0.12, p.r - 0.12, 0.04, 24), furn.soil, p.x, p.h - 0.04, p.z, 0, false);
         plantTreeAt(cid, g, p.x, p.z, 0.85 + rng() * 0.2, p.h);
-      } else if (p.look === 'column') {
-        addBox(g, concreteMat, p.x - 0.36, p.x + 0.36, 0, p.h, p.z - 0.36, p.z + 0.36, true, 2);
       } else if (p.look === 'trash') {
         makeTrash(g, p.x, p.z);
       }
@@ -3716,6 +3717,10 @@ export function createWorld(scene) {
     for (const c of collidersByCourse[cid] || []) {
       if (!Number.isFinite(c.x) || c.r < 0.12 || AO_SKIP.has(c.look)) continue;
       entries.push([c.x, c.z, Math.max(0.5, c.r * 1.45)]);
+    }
+    // Square columns are solids, not posts; they get the same shadow at the foot.
+    for (const s of SOLIDS) {
+      if (s.course === cid && s.look === 'column') entries.push([s.x, s.z, Math.max(0.5, s.hw * 1.45)]);
     }
     for (const h of HOLES_BY_COURSE[cid] || []) {
       const yaw = holeYaw(h);
