@@ -5916,7 +5916,8 @@ function soundDistanceGain(pos) {
   return THREE.MathUtils.clamp(1.0 - (d - 4) / 110, 0.22, 1.0);
 }
 
-// Ambient Woodland Soundscape (Gentle Park Breeze & Distant Songbirds)
+// Ambience: a gusting breeze and city sparrows outside; in the mall, the
+// steady hum of the air handling.
 let ambientBreezeNode = null;
 let ambientGain = null;
 let nextBirdTime = 3.5;
@@ -5972,7 +5973,7 @@ function tickAmbientSounds(t) {
 
   if (ambientGain && t - lastAmbientGainT >= 0.1) {
     lastAmbientGainT = t;
-    const mod = 0.006 + Math.sin(t * 0.35) * 0.003 + Math.sin(t * 0.8) * 0.002;
+    const mod = activeCourse().indoor ? 0.0055 : 0.006 + Math.sin(t * 0.35) * 0.003 + Math.sin(t * 0.8) * 0.002;
     ambientGain.gain.setValueAtTime(mod, audioCtx.currentTime);
   }
 
@@ -6063,6 +6064,51 @@ function playRustle() {
   src.connect(bp).connect(g).connect(sfxDest());
   src.start(t0);
   src.stop(t0 + 0.35);
+}
+
+// The disc meeting what it lands on: a plastic clack and a short scrape on
+// tile or concrete, a soft skid on grass, a knock or a clang on a bench, a
+// table or a car roof.
+function playTouchdown(pos, speed, topMat) {
+  if (!audioCtx) return;
+  if (topMat) {
+    playWallHit(pos, topMat, Math.max(2, speed * 0.7));
+    return;
+  }
+  const surf = getSurfaceType(pos.x, pos.z);
+  if (surf !== 'tile' && surf !== 'concrete') {
+    playTurfSkid();
+    return;
+  }
+  const dg = soundDistanceGain(pos) * THREE.MathUtils.clamp(speed / 10, 0.3, 1);
+  const t0 = audioCtx.currentTime;
+  const bright = surf === 'tile';
+  const clack = audioCtx.createBufferSource();
+  clack.buffer = noiseBuffer();
+  const bp = audioCtx.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.frequency.value = bright ? 2600 : 1600;
+  bp.Q.value = 2;
+  const g = audioCtx.createGain();
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(0.07 * dg, t0 + 0.004);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.09);
+  clack.connect(bp).connect(g).connect(sfxDest());
+  clack.start(t0);
+  clack.stop(t0 + 0.1);
+  const scrape = audioCtx.createBufferSource();
+  scrape.buffer = noiseBuffer();
+  const hp = audioCtx.createBiquadFilter();
+  hp.type = 'bandpass';
+  hp.frequency.value = bright ? 3600 : 2400;
+  hp.Q.value = 0.9;
+  const g2 = audioCtx.createGain();
+  g2.gain.setValueAtTime(0.0001, t0 + 0.02);
+  g2.gain.exponentialRampToValueAtTime(0.022 * dg, t0 + 0.05);
+  g2.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.24);
+  scrape.connect(hp).connect(g2).connect(sfxDest());
+  scrape.start(t0 + 0.02, Math.random());
+  scrape.stop(t0 + 0.26);
 }
 
 function playTurfSkid() {
@@ -7589,10 +7635,20 @@ function frame(now) {
             showToast('LEAF GRAZE', 'bad', 700);
           }
         }
-        if (hit === 'skip') {
-          playTurfSkid();
-          particleFX.turfBurst(throwState.pos, throwState.vel, 14);
-        } else if (hit === 'roll' && speed > 2.0 && Math.random() < 0.25) {
+        // Every touchdown is heard: the first, and each one after a skip.
+        if (hit === 'fly') {
+          f.airborne = true;
+        } else if (f.airborne !== false) {
+          f.airborne = false;
+          const topMat = f.floor > GROUND ? _restMat : null;
+          playTouchdown(throwState.pos, speed, topMat);
+          if (topMat) {
+            const [dr, dg, db] = MAT_DUST[topMat] || MAT_DUST.concrete;
+            particleFX.dustBurst(throwState.pos, { x: 0, z: 0 }, 5, dr, dg, db);
+          } else {
+            particleFX.turfBurst(throwState.pos, throwState.vel, hit === 'skip' ? 14 : 6);
+          }
+        } else if (hit === 'roll' && speed > 2.0 && f.floor <= GROUND && Math.random() < 0.25) {
           particleFX.turfBurst(throwState.pos, throwState.vel, 3);
         }
         if (hit === 'stop') {
