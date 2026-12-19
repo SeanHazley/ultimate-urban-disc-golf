@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import {
   COURSES,
   URBAN_WATER,
+  FOUNTAIN,
+  riverBankZ,
   SOLIDS,
   POSTS,
   OB_ZONES,
@@ -6039,9 +6041,65 @@ function playCarPass(near) {
   src.stop(t0 + dur + 0.05);
 }
 
+// Water you can hear: the river lapping at the Riverfront's bank and the
+// mall fountain splashing. Each is a loop of filtered noise that fades in as
+// the camera comes near (`dist` is metres from the water's edge).
+const WATER_SOUNDS = [
+  {
+    course: 'riverfront',
+    range: 45,
+    level: 0.04,
+    swell: true,
+    dist: (x, z) => Math.max(0, z - riverBankZ(x)),
+    filters: [['highpass', 140], ['lowpass', 700]],
+    gain: null,
+  },
+  {
+    course: 'mall',
+    range: 35,
+    level: 0.018,
+    swell: false,
+    dist: (x, z) => Math.max(0, Math.hypot(x - FOUNTAIN.x, z - FOUNTAIN.z) - FOUNTAIN.rx),
+    filters: [['highpass', 900], ['lowpass', 6000]],
+    gain: null,
+  },
+];
+
+function startWaterLoop(w) {
+  const src = audioCtx.createBufferSource();
+  src.buffer = noiseBuffer();
+  src.loop = true;
+  let node = src;
+  for (const [type, freq] of w.filters) {
+    const f = audioCtx.createBiquadFilter();
+    f.type = type;
+    f.frequency.value = freq;
+    f.Q.value = 0.6;
+    node = node.connect(f);
+  }
+  w.gain = audioCtx.createGain();
+  w.gain.gain.setValueAtTime(0, audioCtx.currentTime);
+  node.connect(w.gain).connect(sfxDest());
+  src.start(audioCtx.currentTime, Math.random() * 1.5);
+}
+
+function tickWaterSounds(t) {
+  for (const w of WATER_SOUNDS) {
+    const near = state.mode === 'play' && state.courseId === w.course
+      ? THREE.MathUtils.clamp(1 - w.dist(camera.position.x, camera.position.z) / w.range, 0, 1)
+      : 0;
+    if (near > 0 && !w.gain) startWaterLoop(w);
+    if (!w.gain) continue;
+    // The river comes in slow uneven swells; the fountain holds steady.
+    const swell = w.swell ? 0.62 + 0.26 * Math.sin(t * 0.9) + 0.12 * Math.sin(t * 2.3 + 1) : 1;
+    w.gain.gain.setTargetAtTime(w.level * near * near * swell, audioCtx.currentTime, 0.3);
+  }
+}
+
 function tickTraffic(t) {
   if (t - lastTrafficT < 0.1) return;
   lastTrafficT = t;
+  tickWaterSounds(t);
   const near = highwayNearness();
   if (near > 0 && !trafficGain) startTraffic();
   if (trafficGain) trafficGain.gain.setTargetAtTime(0.045 * near * near, audioCtx.currentTime, 0.4);
