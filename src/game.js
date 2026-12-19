@@ -3356,6 +3356,21 @@ function syncReadouts() {
 }
 
 let _lastSliderBgKey = '';
+const distKickerEl = distReadoutEl?.previousElementSibling ?? null;
+let _toGoKey = '';
+let _toGoFt = 0;
+
+// Short of a dogleg corner the top chip gives what's left to play by the
+// corner (as the hole's length is measured), not the line through the wall.
+function hudDistance(h, dist) {
+  const key = `${h.name}|${throwState.lie.x.toFixed(2)}|${throwState.lie.z.toFixed(2)}`;
+  if (key !== _toGoKey) {
+    _toGoKey = key;
+    _toGoFt = feet(remainingFrom(throwState.lie.x, throwState.lie.z));
+  }
+  const pinFt = feet(dist);
+  return _toGoFt > pinFt + 10 ? { label: 'To go', ft: _toGoFt } : { label: 'To pin', ft: pinFt };
+}
 
 function updateHud() {
   const h = currentHole();
@@ -3365,7 +3380,11 @@ function updateHud() {
   if (holeNameEl) holeNameEl.textContent = h.name;
   if (holeMetaEl) holeMetaEl.textContent = `Par ${h.par} · ${feet(holeLength(h))} ft`;
   if (strokeReadoutEl) strokeReadoutEl.textContent = String(throwState.flying ? state.strokes : state.strokes + 1);
-  if (distReadoutEl) distReadoutEl.textContent = `${feet(dist)} ft`;
+  if (distReadoutEl) {
+    const hd = hudDistance(h, dist);
+    distReadoutEl.textContent = `${hd.ft} ft`;
+    if (distKickerEl && distKickerEl.textContent !== hd.label) distKickerEl.textContent = hd.label;
+  }
   const used = state.scores.reduce((a, b) => a + b, 0) + state.strokes;
   const parSoFar = state.playThrough
     ? activeHoles().slice(0, state.holeIndex).reduce((a, b) => a + b.par, 0)
@@ -3628,9 +3647,14 @@ function updatePreview() {
 
   if (pinDeltaReadout) {
     const pinDistFt = feet(Math.hypot(_previewLast.x - h.basket[0], _previewLast.z - h.basket[2]));
+    // Short of a dogleg corner the pin is round the wall: give what's left to
+    // play by the corner, as the hole's length is measured, not the line
+    // through the wall.
+    const farFt = pinDistFt > 66 ? feet(remainingFrom(_previewLast.x, _previewLast.z)) : pinDistFt;
+    const farText = farFt > pinDistFt + 10 ? `${farFt} ft to go` : `${pinDistFt} ft from pin`;
     if (stillAir) {
       // Pro Wind: no spoilers. Give distance only and remind that this is calm air.
-      pinDeltaReadout.textContent = `Still air · ${pinDistFt} ft`;
+      pinDeltaReadout.textContent = `Still air · ${farFt > pinDistFt + 10 ? farText : `${pinDistFt} ft`}`;
       pinDeltaReadout.className = 'pin-delta far';
     } else if (previewBasketHit === 'in') {
       pinDeltaReadout.textContent = 'Chains! · In the basket';
@@ -3648,7 +3672,7 @@ function updatePreview() {
       pinDeltaReadout.textContent = `Circle 2 · ${pinDistFt} ft`;
       pinDeltaReadout.className = 'pin-delta c2';
     } else {
-      pinDeltaReadout.textContent = `${pinDistFt} ft from pin`;
+      pinDeltaReadout.textContent = farText;
       pinDeltaReadout.className = 'pin-delta far';
     }
   }
