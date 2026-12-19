@@ -380,6 +380,23 @@ function throwAt(opts, steps = 4000) {
   }
 }
 
+// 10g. An outdoor hole played under a roof from tee to basket is sheltered
+// from the wind; one in the open is not.
+for (const h of ALL_HOLES) {
+  if (COURSES[h.course].indoor) continue;
+  const path = holePath(h);
+  let covered = 0;
+  let n = 0;
+  for (let i = 0; i < path.length - 1; i++) {
+    for (let t = 0; t <= 1; t += 0.05) {
+      n += 1;
+      if (ceilingAt(path[i][0] + (path[i + 1][0] - path[i][0]) * t, path[i][2] + (path[i + 1][2] - path[i][2]) * t) < 6) covered += 1;
+    }
+  }
+  const underRoof = covered === n;
+  assert(underRoof === (h.sheltered != null && h.sheltered < 1), `${h.course} H${h.num} ${h.name}: ${underRoof ? 'under a roof, sheltered' : 'in the open, full wind'} (${covered}/${n} covered)`);
+}
+
 // 11. OB zones and zones are well formed
 assert(OB_ZONES.every((o) => o.x1 > o.x0 && o.z1 > o.z0 && typeof o.label === 'string'), 'OB zones are well formed and labelled');
 assert(URBAN_ZONES.length === 2, 'one play zone per course');

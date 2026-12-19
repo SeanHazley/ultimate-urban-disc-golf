@@ -3351,14 +3351,17 @@ function rollWind() {
     return;
   }
   const scale = WIND_SCALE[state.windMode] ?? 1.0;
-  const speed = (0.4 + Math.random() * 2.4) * scale;
+  // Under cover (the garage deck), only a fraction of the wind gets in.
+  const shelter = currentHole().sheltered ?? 1;
+  const speed = (0.4 + Math.random() * 2.4) * scale * shelter;
   const ang = Math.random() * Math.PI * 2;
   state.wind.set(Math.sin(ang) * speed, 0, Math.cos(ang) * speed);
   const mph = Math.round(speed * 2.23694);
   const deg = ((THREE.MathUtils.radToDeg(ang) % 360) + 360) % 360;
   const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
   const dir = dirs[Math.round(deg / 45) % 8];
-  state.windLabel = `${mph} mph ${dir}`;
+  if (shelter < 1) state.windLabel = mph < 1 ? 'Covered · calm' : `${mph} mph ${dir} · covered`;
+  else state.windLabel = `${mph} mph ${dir}`;
   if (typeof music !== 'undefined' && music) {
     music.setWindIntensity?.(mph);
   }

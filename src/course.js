@@ -555,6 +555,9 @@ export const QUEEN_CITY = [
     tee: [-362, 0, -4],
     basket: [-361, 0, 118],
     fairway: 7,
+    // Played under the deck above: the breeze through the open sides is a
+    // fraction of the wind outside.
+    sheltered: 0.3,
     blurb: 'Low ceiling, concrete columns and parked cars · keep it flat',
   },
 ];
