@@ -1790,7 +1790,7 @@ function applyShotDefaults(dist) {
   throwState.power = powerForDistance(dist, throwState.loft, throwState.hyzer, 1.4, throwState.discId, throwState.hand);
   throwState.angle = 0;
   if (dist >= 11) planFullShot(dist);
-  else if (dist <= PUTT_RANGE) planPutt();
+  else planPutt();
   poseLive.loft = throwState.loft;
   poseLive.hyzer = throwState.hyzer;
   poseLive.power = throwState.power;
@@ -2041,7 +2041,8 @@ function simulatePlan(p) {
 // release point (the putting stance moves the hand with the power): take the
 // widest window of power that drops in, and the soft end of it with a margin,
 // so the putt is a firm one into the chains rather than a fastball.
-const PUTT_RANGE = 10.2;
+// Inside this the flight model throws a putt; the putting stance starts at 10.2.
+const PUTT_RANGE = 11;
 const PUTT_LOFTS = [16, 9, 3];
 const _puttOrigin = new THREE.Vector3();
 
@@ -2172,7 +2173,7 @@ function distToPin() {
 // release on the mark reaches the basket in still air.
 function retargetPower() {
   if (!isSimpleControls() || !Number.isFinite(throwState.targetDist)) return;
-  if (throwState.targetDist <= PUTT_RANGE && !throwState.flying && !throwState.releasing) {
+  if (throwState.targetDist < PUTT_RANGE && !throwState.flying && !throwState.releasing) {
     // A new disc, hand or shape changes the putt: plan it for the chains again.
     planPutt();
     poseLive.loft = throwState.loft;
@@ -7782,7 +7783,7 @@ const TUTORIAL_STEPS = {
     body: () => {
       const d = tutorialDistToBasket();
       const ft = feet(d);
-      if (d <= PUTT_RANGE) {
+      if (d < PUTT_RANGE) {
         return `${ft} ft out: putting range. You're holding the <b>Putter</b> and the power is set to reach the chains. Keep it flat and release on the mark.`;
       }
       if (d <= 40) {
@@ -7791,7 +7792,7 @@ const TUTORIAL_STEPS = {
       return `${ft} ft to go. You walked to your disc, and power reset for the new distance. Check your aim and throw again.`;
     },
     keys: 'Same controls: aim, disc, tilt, power, throw',
-    focus: () => (tutorialDistToBasket() <= PUTT_RANGE ? document.getElementById('throw-btn') : null),
+    focus: () => (tutorialDistToBasket() < PUTT_RANGE ? document.getElementById('throw-btn') : null),
   },
   done: {
     dot: 7,
