@@ -448,7 +448,16 @@ for (const [x, z] of MALL_PLANTERS) {
   solid(ML, x - 1.7, x + 1.7, z - 1.7, z + 1.7, 0, 0.8, 'stone', { look: 'planter', top: 'slide' });
 }
 export const MALL_RIDES = [[1121, 4.6], [1226, -4.6], [904, -4.2]];
-for (const [x, z] of MALL_RIDES) post(ML, x, z, 0.85, 1.6, 'kiddieRide', 'metal');
+// A ride collides as drawn: a low base, the body (long across x, narrow
+// across z), and the pole with its light. One 0.85 m post 1.6 m high stood
+// air beside the narrow body and around the pole. The pole is kept under
+// 0.2 m round, so a disc never perches on the light bulb at the top.
+export const RIDE = { baseHalf: 0.75, baseH: 0.25, bodyHalfX: 0.66, bodyHalfZ: 0.39, bodyH: 1.14, poleR: 0.19, poleH: 1.79 };
+for (const [x, z] of MALL_RIDES) {
+  post(ML, x, z, RIDE.poleR, RIDE.poleH, 'kiddieRide', 'metal');
+  solid(ML, x - RIDE.baseHalf, x + RIDE.baseHalf, z - RIDE.baseHalf, z + RIDE.baseHalf, 0, RIDE.baseH, 'metal', { look: 'none' });
+  solid(ML, x - RIDE.bodyHalfX, x + RIDE.bodyHalfX, z - RIDE.bodyHalfZ, z + RIDE.bodyHalfZ, 0, RIDE.bodyH, 'metal', { look: 'none' });
+}
 for (const x of [1046, 1094, 1142, 1190, 1236]) {
   solid(ML, x - 1.1, x + 1.1, -10.9, -10.3, 0, 0.48, 'wood', { look: 'bench', top: 'slide' });
 }

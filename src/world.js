@@ -3271,6 +3271,7 @@ export function createWorld(scene) {
       } else if (p.look === 'kiddieRide') {
         const hue = (p.x * 13) % 360;
         const rideMat = std({ color: new THREE.Color().setHSL(hue / 360, 0.7, 0.5), roughness: 0.4, metalness: 0.2 });
+        // Sizes match the ride's solids in course.js (RIDE).
         addBox(g, furn.darkMetal, p.x - 0.75, p.x + 0.75, 0, 0.25, p.z - 0.75, p.z + 0.75);
         add(g, new THREE.SphereGeometry(0.55, 14, 10), rideMat, p.x, 0.75, p.z).scale.set(1.2, 0.7, 0.7);
         addBox(g, rideMat, p.x - 0.2, p.x + 0.2, 0.9, 1.5, p.z - 0.2, p.z + 0.2);
@@ -3723,7 +3724,8 @@ export function createWorld(scene) {
     const entries = [];
     for (const c of collidersByCourse[cid] || []) {
       if (!Number.isFinite(c.x) || c.r < 0.12 || AO_SKIP.has(c.look)) continue;
-      entries.push([c.x, c.z, Math.max(0.5, c.r * 1.45)]);
+      // A kiddie ride's post is only its pole: shade the whole base.
+      entries.push([c.x, c.z, c.look === 'kiddieRide' ? 1.1 : Math.max(0.5, c.r * 1.45)]);
     }
     // Square columns are solids, not posts; they get the same shadow at the foot.
     for (const s of SOLIDS) {

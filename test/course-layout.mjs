@@ -302,6 +302,22 @@ function throwAt(opts, steps = 4000) {
   }
 }
 
+// 10h. Kiddie rides collide as drawn: past the narrow body's side there is
+// air above the base, and the long body still stops a disc end on.
+{
+  const { RIDE, MALL_RIDES } = COURSE;
+  for (const [x, z] of MALL_RIDES) {
+    const beside = solidAtHeight(x, 0.8, z + RIDE.bodyHalfZ + 0.15);
+    const endOn = solidAtHeight(x + RIDE.bodyHalfX - 0.05, 0.8, z);
+    const onBase = slideTopUnder(x, z + RIDE.baseHalf - 0.1, 2);
+    if (beside || !endOn || !onBase || Math.abs(onBase.y1 - RIDE.baseH) > 1e-6) {
+      assert(false, `kiddie ride at ${x},${z} collides as drawn`);
+    }
+  }
+  assert(!POSTS.some((p) => p.look === 'kiddieRide' && p.r >= 0.2), 'no disc perches on a kiddie ride\'s light');
+  assert(true, `${MALL_RIDES.length} kiddie rides collide as base, body and pole`);
+}
+
 // 10f. Garage columns are square, as drawn: a disc just inside a corner meets
 // one, and a hit on a face sends it straight back.
 {
