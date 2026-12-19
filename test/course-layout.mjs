@@ -318,6 +318,21 @@ function throwAt(opts, steps = 4000) {
   assert(true, `${MALL_RIDES.length} kiddie rides collide as base, body and pole`);
 }
 
+// 10i. The carousel collides as drawn, not as one drum: a low deck a disc can
+// land on, the centre pole, and open air between the deck and the roof
+// (where the horses turn), so a disc can fly in under the roof.
+{
+  const C = COURSE.CAROUSEL;
+  const here = POSTS.filter((p) => Math.hypot(p.x - C.x, p.z - C.z) < C.roofR);
+  const deck = here.find((p) => p.look === 'carousel');
+  const pole = here.find((p) => p.look === 'carouselPole');
+  assert(deck && deck.r === C.r && deck.h === C.deckH && deck.r >= 0.2, 'the carousel deck is low, and a disc can rest on it');
+  assert(pole && pole.r < 1 && pole.h <= C.roofY0, 'the carousel pole reaches up to the roof');
+  assert(here.every((p) => p === deck || p === pole || p.h <= C.deckH), 'nothing else stands under the carousel roof');
+  assert(!solidAtHeight(C.x + C.horseRings[0], 2, C.z) && C.roofY0 > 2.6, 'air under the carousel roof where the horses turn');
+  assert(C.roofTop > C.roofRim && C.roofRim > C.roofY0 && C.roofTop < COURSE.MALL.foodCourt.roof, 'the carousel roof sits under the food court ceiling');
+}
+
 // 10f. Garage columns are square, as drawn: a disc just inside a corner meets
 // one, and a hit on a face sends it straight back.
 {

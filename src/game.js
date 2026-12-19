@@ -28,6 +28,8 @@ import {
   slideTopUnder,
   solidContact,
   SOLID_BOUNCE,
+  CAROUSEL,
+  DISC_R,
   feet,
   getSurfaceType,
   SURFACE_FRICTION,
@@ -2499,7 +2501,7 @@ function stepThrow(f, dt = FLIGHT_DT, wind = state.wind) {
 
   // Walls, ceilings and roofs. Shared by the live flight and the aim guide,
   // so the guide shows every bank shot exactly.
-  const hit = solidContact(_solidPrev, f.pos, f.vel);
+  const hit = solidContact(_solidPrev, f.pos, f.vel) || carouselRoofContact(f);
   if (!hit) return status;
   if (hit.kind === 'roof') {
     f.roofOut = hit.solid;
@@ -2516,6 +2518,124 @@ function stepThrow(f, dt = FLIGHT_DT, wind = state.wind) {
   }
   f.solidHit = hit;
   return status;
+}
+
+// --- The carousel's roof and horses --------------------------------------------
+// The roof is a cone over a short skirt: the disc glances off its rim, is
+// knocked back down from under it, and skips off the cone or, if it stays
+// up there, is on the roof (out, like any other roof).
+const ROOF_SLOPE = (CAROUSEL.roofTop - CAROUSEL.roofRim) / CAROUSEL.roofR;
+const ROOF_COS = 1 / Math.hypot(1, ROOF_SLOPE);
+const ROOF_SIN = ROOF_SLOPE * ROOF_COS;
+const CAROUSEL_ROOF = { x: CAROUSEL.x, z: CAROUSEL.z, mat: 'wood', label: 'ON THE CAROUSEL' };
+const CAROUSEL_HORSE = { x: CAROUSEL.x, z: CAROUSEL.z, r: 0.2, h: 2.6, mat: 'wood' };
+// A disc that comes off the cone slower than this stays up there; a faster
+// one (a flat throw glancing off the slope) flies on.
+const ROOF_STAY = 3;
+
+// Sends the disc off a surface facing (nx, ny, nz) by the surface's material,
+// relative to the surface's own motion (ux, uz). With `mu`, the rub along the
+// surface grows with how hard it struck (a glancing touch keeps its speed),
+// in place of the material's flat share kept. Returns the speed it struck at.
+function bounceOff(v, nx, ny, nz, mat, ux = 0, uz = 0, mu = 0) {
+  const [e, keepFlat] = SOLID_BOUNCE[mat] || SOLID_BOUNCE.concrete;
+  const wx = v.x - ux;
+  const wz = v.z - uz;
+  const wn = wx * nx + v.y * ny + wz * nz;
+  if (wn >= 0) return 0;
+  const tx = wx - wn * nx;
+  const ty = v.y - wn * ny;
+  const tz = wz - wn * nz;
+  let keep = keepFlat;
+  if (mu > 0) {
+    const t = Math.hypot(tx, ty, tz);
+    keep = t > 1e-6 ? Math.max(0, 1 - (mu * (1 + e) * -wn) / t) : 0;
+  }
+  v.x = tx * keep - wn * e * nx + ux;
+  v.y = ty * keep - wn * e * ny;
+  v.z = tz * keep - wn * e * nz + uz;
+  return -wn;
+}
+
+function carouselRoofContact(f) {
+  if (state.courseId !== 'mall') return null;
+  const p = f.pos;
+  const C = CAROUSEL;
+  if (p.y < C.roofY0 - DISC_R || p.y > C.roofTop + DISC_R) return null;
+  const dx = p.x - C.x;
+  const dz = p.z - C.z;
+  const reach = C.roofR + DISC_R;
+  const d2 = dx * dx + dz * dz;
+  if (d2 >= reach * reach) return null;
+  const rho = Math.sqrt(d2);
+  const nx = rho > 1e-6 ? dx / rho : 1;
+  const nz = rho > 1e-6 ? dz / rho : 0;
+  const surf = C.roofTop - Math.min(rho, C.roofR) * ROOF_SLOPE;
+  const overCone = (p.y - surf) * ROOF_COS;
+  if (overCone >= DISC_R) return null;
+  // Out the shortest way: down from under it, out past the rim, or up off the cone.
+  const under = p.y - (C.roofY0 - DISC_R);
+  const out = reach - rho;
+  const up = DISC_R - overCone;
+  const v = f.vel;
+  if (under <= out && under <= up) {
+    p.y = C.roofY0 - DISC_R - 0.01;
+    bounceOff(v, 0, -1, 0, 'wood');
+    return { kind: 'side', solid: CAROUSEL_ROOF, nx: 0, nz: 0 };
+  }
+  if (out <= up) {
+    p.x = C.x + nx * (reach + 0.02);
+    p.z = C.z + nz * (reach + 0.02);
+    bounceOff(v, nx, 0, nz, 'wood');
+    return { kind: 'side', solid: CAROUSEL_ROOF, nx, nz };
+  }
+  const push = up + 0.01;
+  p.x += nx * ROOF_SIN * push;
+  p.y += ROOF_COS * push;
+  p.z += nz * ROOF_SIN * push;
+  const struck = bounceOff(v, nx * ROOF_SIN, ROOF_COS, nz * ROOF_SIN, 'wood', 0, 0, 0.35);
+  if (Math.hypot(v.x, v.y, v.z) < ROOF_STAY) return { kind: 'roof', solid: CAROUSEL_ROOF, nx: 0, nz: 0 };
+  // Sliding over the cone touches it every step: only a real knock is heard.
+  return struck > 1 ? { kind: 'side', solid: CAROUSEL_ROOF, nx, nz } : null;
+}
+
+// The horses turn, so only the live flight meets them, where they are drawn
+// this frame. Each is a short capsule along the way it faces, nose to tail.
+const _horses = [];
+function carouselHorseContact(f) {
+  if (state.courseId !== 'mall' || !world.carouselHorses) return null;
+  const p = f.pos;
+  const C = CAROUSEL;
+  const dx0 = p.x - C.x;
+  const dz0 = p.z - C.z;
+  const outer = C.horseRings[0] + 1.2;
+  if (p.y > 2.7 || p.y < 0.5 || dx0 * dx0 + dz0 * dz0 > outer * outer) return null;
+  for (const h of world.carouselHorses(_horses)) {
+    if (p.y < h.y - 0.7 || p.y > h.y + 0.78) continue;
+    // Nearest point on the horse's spine, tail (-0.55) to nose (+0.8).
+    const rx = p.x - h.x;
+    const rz = p.z - h.z;
+    const along = THREE.MathUtils.clamp(rx * h.fx + rz * h.fz, -0.55, 0.8);
+    const cx = h.x + h.fx * along;
+    const cz = h.z + h.fz * along;
+    const ex = p.x - cx;
+    const ez = p.z - cz;
+    const reach = 0.21 + DISC_R;
+    const d2 = ex * ex + ez * ez;
+    if (d2 >= reach * reach) continue;
+    const d = Math.sqrt(d2);
+    const nx = d > 1e-6 ? ex / d : -h.fz;
+    const nz = d > 1e-6 ? ez / d : h.fx;
+    p.x = cx + nx * (reach + 0.03);
+    p.z = cz + nz * (reach + 0.03);
+    bounceOff(f.vel, nx, 0, nz, 'wood', h.ux, h.uz);
+    f.vel.y *= 0.7;
+    f.hyzer = THREE.MathUtils.clamp(f.hyzer + (treeKick(f, CAROUSEL_HORSE, 1) - 0.5) * 0.7, -1.3, 1.3);
+    f.spin = Math.max(0.2, f.spin * 0.45);
+    f.treeContacts = (f.treeContacts | 0) + 1;
+    return { kind: 'trunk', nx, nz, c: CAROUSEL_HORSE };
+  }
+  return null;
 }
 
 function orientFlyingDisc(f) {
@@ -7605,7 +7725,7 @@ let hudWatching = false;
 // Optional zero-overhead ?perf live diagnostics overlay (off unless ?perf in URL)
 const PERF_ENABLED = new URLSearchParams(location.search).has('perf');
 // ?debug exposes the live game to the console for play-testing.
-if (new URLSearchParams(location.search).has('debug')) window.__dg = { state, throwState, camera, scene, world, renderer, applyShotDefaults, placeThrowerAtLie, updatePreview, landMark };
+if (new URLSearchParams(location.search).has('debug')) window.__dg = { state, throwState, camera, scene, world, renderer, applyShotDefaults, placeThrowerAtLie, updatePreview, landMark, makeFlight, stepThrow, treeInteraction, carouselHorseContact };
 let perfOverlayEl = null;
 let perfBootMs = 0;
 let perfLastFlush = 0;
@@ -7777,7 +7897,7 @@ function frame(now) {
           solidHitEffects(f.solidHit, speed);
           f.solidHit = null;
         }
-        const tc = treeInteraction(f);
+        const tc = treeInteraction(f) || carouselHorseContact(f);
         if (tc) {
           throwState.pos.copy(f.pos);
           throwState.vel.copy(f.vel);

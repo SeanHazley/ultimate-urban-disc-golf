@@ -481,8 +481,18 @@ for (let i = 0; i < 6; i++) {
 for (const x of [1094, 1166]) {
   for (const z of [58, 82]) post(ML, x, z, 0.5, foodCourt.roof, 'redColumn', 'concrete');
 }
-export const CAROUSEL = { x: 1176, z: 86, r: 6.2, h: 4.8 };
-post(ML, CAROUSEL.x, CAROUSEL.z, CAROUSEL.r, CAROUSEL.h, 'carousel', 'wood');
+// The carousel collides as drawn, not as one drum 4.8 m high: a deck a disc
+// can land on, the centre pole, and the striped roof over the horses (its
+// rim, underside and cone, in game.js). The horses turn, so only the live
+// flight meets them, where they are at that moment.
+export const CAROUSEL = {
+  x: 1176, z: 86, r: 6.2, h: 4.8,
+  deckH: 0.45, poleR: 0.55,
+  roofR: 6.6, roofY0: 3.45, roofRim: 3.9, roofTop: 5.3,
+  spin: 0.28, horseRings: [4.9, 3.4],
+};
+post(ML, CAROUSEL.x, CAROUSEL.z, CAROUSEL.r, CAROUSEL.deckH, 'carousel', 'wood');
+post(ML, CAROUSEL.x, CAROUSEL.z, CAROUSEL.poleR, CAROUSEL.roofY0, 'carouselPole', 'metal');
 
 // Tables fill the food court, with a narrow aisle left along each hole's line.
 // Each collides as drawn: a round top on a pedestal, and four low stools

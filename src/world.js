@@ -2999,7 +2999,7 @@ export function createWorld(scene) {
   // THE MALL
   // =========================================================================
   let fountainNormal = null;
-  const mallAnim = { carousel: null, elevatorCab: null, jets: [], escalators: [] };
+  const mallAnim = { carousel: null, horses: [], elevatorCab: null, jets: [], escalators: [] };
   courseBuilders.mall = () => {
     const cid = 'mall';
     const g = courseGroups[cid];
@@ -3441,12 +3441,13 @@ export function createWorld(scene) {
       base.castShadow = true;
       base.receiveShadow = true;
       grp.add(base);
-      const canopy = new THREE.Mesh(new THREE.ConeGeometry(C.r + 0.4, 1.4, 40, 1, true), std({ map: stripe, roughness: 0.6, side: THREE.DoubleSide }));
-      canopy.position.y = C.h - 0.2;
+      // The roof's sizes are CAROUSEL.roofR, roofY0, roofRim and roofTop, which the disc meets.
+      const canopy = new THREE.Mesh(new THREE.ConeGeometry(C.roofR, C.roofTop - C.roofRim, 40, 1, true), std({ map: stripe, roughness: 0.6, side: THREE.DoubleSide }));
+      canopy.position.y = (C.roofTop + C.roofRim) / 2;
       canopy.castShadow = true;
       grp.add(canopy);
-      const valance = new THREE.Mesh(new THREE.CylinderGeometry(C.r + 0.4, C.r + 0.4, 0.5, 40, 1, true), std({ map: stripe, roughness: 0.6, side: THREE.DoubleSide }));
-      valance.position.y = C.h - 1.1;
+      const valance = new THREE.Mesh(new THREE.CylinderGeometry(C.roofR, C.roofR, C.roofRim + 0.05 - C.roofY0, 40, 1, true), std({ map: stripe, roughness: 0.6, side: THREE.DoubleSide }));
+      valance.position.y = (C.roofY0 + C.roofRim + 0.05) / 2;
       grp.add(valance);
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, C.h, 16), std({ color: 0xe8c060, roughness: 0.3, metalness: 0.7 }));
       pole.position.y = C.h / 2;
@@ -3456,7 +3457,7 @@ export function createWorld(scene) {
       const brass = std({ color: 0xe0b850, roughness: 0.25, metalness: 0.85 });
       for (let k = 0; k < 12; k++) {
         const a = (k / 12) * Math.PI * 2;
-        const rr = k % 2 ? 3.4 : 4.9;
+        const rr = C.horseRings[k % 2];
         const hx = Math.cos(a) * rr;
         const hz = Math.sin(a) * rr;
         const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, C.h - 1.6, 6), brass);
@@ -3486,6 +3487,7 @@ export function createWorld(scene) {
         horse.rotation.y = -a;
         horse.userData.bob = k * 0.9;
         spin.add(horse);
+        mallAnim.horses.push(horse);
       }
       grp.add(spin);
       g.add(grp);
@@ -3719,7 +3721,7 @@ export function createWorld(scene) {
   const contactAoGeo = new THREE.PlaneGeometry(2, 2);
   contactAoGeo.rotateX(-Math.PI / 2);
   const aoDummy = new THREE.Object3D();
-  const AO_SKIP = new Set(['carousel', 'elevator', 'fountainRim', 'fountainCenter', 'loungeWall', 'planter', 'stool']);
+  const AO_SKIP = new Set(['carousel', 'carouselPole', 'elevator', 'fountainRim', 'fountainCenter', 'loungeWall', 'planter', 'stool']);
   function buildCourseAo(cid) {
     const entries = [];
     for (const c of collidersByCourse[cid] || []) {
@@ -4035,6 +4037,35 @@ export function createWorld(scene) {
     setCourseTheme,
     setTimeOfDay,
     setQuality,
+    /**
+     * Where each carousel horse is as drawn this frame: its centre (x, y, z),
+     * the way it faces (fx, fz) and how fast it is carried round (ux, uz).
+     */
+    carouselHorses(out) {
+      out.length = 0;
+      const spin = mallAnim.carousel;
+      if (!spin || currentThemeId !== 'mall') return out;
+      const th = spin.rotation.y;
+      const c = Math.cos(th);
+      const s = Math.sin(th);
+      for (const horse of mallAnim.horses) {
+        const lx = horse.position.x;
+        const lz = horse.position.z;
+        const ox = lx * c + lz * s;
+        const oz = -lx * s + lz * c;
+        const yaw = th + horse.rotation.y;
+        out.push({
+          x: CAROUSEL.x + ox,
+          y: horse.position.y,
+          z: CAROUSEL.z + oz,
+          fx: Math.sin(yaw),
+          fz: Math.cos(yaw),
+          ux: CAROUSEL.spin * oz,
+          uz: -CAROUSEL.spin * ox,
+        });
+      }
+      return out;
+    },
     update(t, windVec) {
       skyUniforms.uTime.value = t;
       foliageWindUniforms.uTime.value = t;
@@ -4053,7 +4084,7 @@ export function createWorld(scene) {
         // +z (up the escalator) is -v, so a rising offset carries them up.
         for (const es of mallAnim.escalators) es.tex.offset.y = (t * 1.25 * es.dir) % 1;
         if (mallAnim.carousel) {
-          mallAnim.carousel.rotation.y = t * 0.28;
+          mallAnim.carousel.rotation.y = t * CAROUSEL.spin;
           for (const horse of mallAnim.carousel.children) {
             if (horse.userData.bob != null) horse.position.y = 1.55 + Math.sin(t * 2.2 + horse.userData.bob) * 0.25;
           }
