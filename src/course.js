@@ -469,7 +469,11 @@ export const CAROUSEL = { x: 1176, z: 86, r: 6.2, h: 4.8 };
 post(ML, CAROUSEL.x, CAROUSEL.z, CAROUSEL.r, CAROUSEL.h, 'carousel', 'wood');
 
 // Tables fill the food court, with a narrow aisle left along each hole's line.
+// Each collides as drawn: a round top on a pedestal, and four low stools
+// around it with gaps between them. One 0.8 m drum to the tabletop's height
+// stood a quarter metre of air around the top and over the stools.
 export const FOOD_TABLES = [];
+export const TABLE = { r: 0.55, h: 0.78, stoolR: 0.17, stoolH: 0.46, stoolRing: 0.66, stoolA0: 0.4 };
 {
   const lines = [
     [[1125, 36], [1157, 90]],
@@ -484,7 +488,11 @@ export const FOOD_TABLES = [];
       if (keepOut.some(([kx, kz, kr]) => Math.hypot(tx - kx, z - kz) < kr)) continue;
       if (lines.some(([a, b]) => distToSegment(tx, z, a[0], a[1], b[0], b[1]).dist < 2.2)) continue;
       FOOD_TABLES.push([tx, z]);
-      post(ML, tx, z, 0.8, 0.78, 'table', 'wood');
+      post(ML, tx, z, TABLE.r, TABLE.h, 'table', 'wood');
+      for (let k = 0; k < 4; k++) {
+        const a = TABLE.stoolA0 + (k / 4) * Math.PI * 2;
+        post(ML, tx + Math.cos(a) * TABLE.stoolRing, z + Math.sin(a) * TABLE.stoolRing, TABLE.stoolR, TABLE.stoolH, 'stool', 'wood');
+      }
     }
   }
 }

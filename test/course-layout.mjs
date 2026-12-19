@@ -212,7 +212,7 @@ function throwAt(opts, steps = 4000) {
   assert(slideTopUnder(planter.x + planter.hw + 0.05, planter.z, 2) === null, 'a disc just past a planter edge does not rest on it');
   const wall = SOLIDS.find((s) => s.top === 'ob');
   assert(slideTopUnder(wall.x, wall.z, wall.y1 + 1) === null, 'a roof or a wall top is never a resting place');
-  const table = POSTS.find((p) => p.course === 'mall' && p.mat === 'wood' && p.r > 0.7 && p.h < 1);
+  const table = POSTS.find((p) => p.look === 'table');
   const lie = { x: table.x + 0.2, z: table.z };
   clearOfSolids(lie, 0.45);
   assert(!postAt(lie.x, lie.z, 0.4), `a lie under a table is moved beside it (${Math.hypot(lie.x - table.x, lie.z - table.z).toFixed(2)} m out)`);
@@ -300,6 +300,22 @@ function throwAt(opts, steps = 4000) {
     assert(score <= h.par - 1, `${h.course} H${h.num} ${h.name}: a perfect thrower can birdie it (best ${score}, par ${h.par})`);
     assert(score >= h.par - 1, `${h.course} H${h.num} ${h.name}: not eagle-able (best ${score}, par ${h.par})`);
   }
+}
+
+// 10e. Food-court tables collide as drawn: the top at its own radius, and four
+// stools around it with room for a disc between them.
+{
+  const { TABLE, FOOD_TABLES } = COURSE;
+  const tables = POSTS.filter((p) => p.look === 'table');
+  const stools = POSTS.filter((p) => p.look === 'stool');
+  assert(tables.length === FOOD_TABLES.length && tables.length > 20 && tables.every((t) => t.r === TABLE.r && t.h === TABLE.h), `${tables.length} tables, each ${TABLE.r} m round and ${TABLE.h} m high`);
+  assert(stools.length === tables.length * 4, `four stools a table (${stools.length})`);
+  // Between two stools of a table, beyond its top, a disc meets nothing.
+  const t = tables[0];
+  const a = TABLE.stoolA0 + Math.PI / 4;
+  const gap = [t.x + Math.cos(a) * TABLE.stoolRing, t.z + Math.sin(a) * TABLE.stoolRing];
+  assert(!postAt(gap[0], gap[1], DISC_R), 'a disc fits between two stools');
+  assert(postAt(t.x + Math.cos(TABLE.stoolA0) * TABLE.stoolRing, t.z + Math.sin(TABLE.stoolA0) * TABLE.stoolRing) !== null, 'and meets a stool where one is drawn');
 }
 
 // 10d. Park benches collide as drawn: the seat at seat height, the backrest

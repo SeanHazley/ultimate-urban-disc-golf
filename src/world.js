@@ -3273,12 +3273,10 @@ export function createWorld(scene) {
         addBox(g, rideMat, p.x - 0.2, p.x + 0.2, 0.9, 1.5, p.z - 0.2, p.z + 0.2);
         add(g, new THREE.SphereGeometry(0.24, 10, 8), std({ color: 0xffe080, emissive: 0x664400, roughness: 0.4 }), p.x, 1.55, p.z);
       } else if (p.look === 'table') {
-        add(g, new THREE.CylinderGeometry(0.55, 0.55, 0.05, 18), furn.wood, p.x, p.h - 0.03, p.z);
+        add(g, new THREE.CylinderGeometry(p.r, p.r, 0.05, 18), furn.wood, p.x, p.h - 0.03, p.z);
         add(g, new THREE.CylinderGeometry(0.06, 0.2, p.h - 0.05, 8), furn.darkMetal, p.x, (p.h - 0.05) / 2, p.z);
-        for (let k = 0; k < 4; k++) {
-          const a = (k / 4) * Math.PI * 2 + 0.4;
-          add(g, new THREE.CylinderGeometry(0.17, 0.15, 0.46, 10), redMat, p.x + Math.cos(a) * 0.66, 0.23, p.z + Math.sin(a) * 0.66);
-        }
+      } else if (p.look === 'stool') {
+        add(g, new THREE.CylinderGeometry(p.r, p.r - 0.02, p.h, 10), redMat, p.x, p.h / 2, p.z);
       }
     }
 
@@ -3712,7 +3710,7 @@ export function createWorld(scene) {
   const contactAoGeo = new THREE.PlaneGeometry(2, 2);
   contactAoGeo.rotateX(-Math.PI / 2);
   const aoDummy = new THREE.Object3D();
-  const AO_SKIP = new Set(['carousel', 'elevator', 'fountainRim', 'fountainCenter', 'loungeWall', 'planter']);
+  const AO_SKIP = new Set(['carousel', 'elevator', 'fountainRim', 'fountainCenter', 'loungeWall', 'planter', 'stool']);
   function buildCourseAo(cid) {
     const entries = [];
     for (const c of collidersByCourse[cid] || []) {
