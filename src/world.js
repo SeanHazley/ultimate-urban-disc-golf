@@ -2526,16 +2526,13 @@ export function createWorld(scene) {
   }
 
   // A bench from course.js: a park bench with a backrest, or a mall bench.
-  function makeBenchFor(group, s, faceTo) {
+  function makeBenchFor(group, s) {
     const bench = makeParkBench();
-    const alongX = s.hw > s.hd;
     bench.scale.set(1.45, 1, 1.5);
-    bench.position.set(s.x, 0, s.z);
-    // The model faces +z; turn it to face `faceTo` (a point it looks toward).
-    const dx = faceTo[0] - s.x;
-    const dz = faceTo[1] - s.z;
-    if (alongX) bench.rotation.y = dz >= 0 ? 0 : Math.PI;
-    else bench.rotation.y = dx >= 0 ? Math.PI / 2 : -Math.PI / 2;
+    // The seat solid is in front of the backrest: draw at the bench's centre.
+    bench.position.set(s.cx ?? s.x, 0, s.cz ?? s.z);
+    // The model faces +z; turn it the way the course says the seat faces.
+    bench.rotation.y = Math.atan2(s.face[0], s.face[1]);
     group.add(bench);
   }
 
@@ -2813,7 +2810,7 @@ export function createWorld(scene) {
           solidBox(g, s, concreteMat, 4);
           break;
         case 'parkBench':
-          makeBenchFor(g, s, s.hw > s.hd ? [s.x, s.z - 10] : [144, s.z]);
+          makeBenchFor(g, s);
           break;
         default:
           break;

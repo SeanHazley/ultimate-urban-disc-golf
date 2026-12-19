@@ -164,7 +164,7 @@ function throwAt(opts, steps = 4000) {
   // A low throw into a riverwalk bench bounces off its side.
   const b = rfBenches.find((s) => s.hw > s.hd);
   const { f, hits } = throwAt({ x: b.x, y: 0.5, z: b.z + 6, yaw: Math.PI, power: 40, loftDeg: 0 }, 600);
-  const side = hits.find((h) => h.kind === 'side' && h.solid === b);
+  const side = hits.find((h) => h.kind === 'side' && (h.solid === b || h.solid.bench === b));
   assert(Boolean(side), 'a low throw hits the bench');
   assert(side && side.vel.z > 0, 'the disc comes back off the bench');
   assert(!solidAt(f.pos.x, f.pos.z, 0) || f.pos.y > b.y1, 'the disc does not end up inside the bench');
@@ -300,6 +300,21 @@ function throwAt(opts, steps = 4000) {
     assert(score <= h.par - 1, `${h.course} H${h.num} ${h.name}: a perfect thrower can birdie it (best ${score}, par ${h.par})`);
     assert(score >= h.par - 1, `${h.course} H${h.num} ${h.name}: not eagle-able (best ${score}, par ${h.par})`);
   }
+}
+
+// 10d. Park benches collide as drawn: the seat at seat height, the backrest
+// along the edge opposite the way the bench faces.
+{
+  const { BENCH } = COURSE;
+  let bad = 0;
+  for (const b of rfBenches) {
+    const [fx, fz] = b.face;
+    const seat = slideTopUnder(b.cx + fx * 0.15, b.cz + fz * 0.15, 2);
+    const back = slideTopUnder(b.cx - fx * 0.27, b.cz - fz * 0.27, 2);
+    if (!seat || Math.abs(seat.y1 - BENCH.seatH) > 1e-6) bad += 1;
+    if (!back || Math.abs(back.y1 - BENCH.backH) > 1e-6) bad += 1;
+  }
+  assert(rfBenches.length >= 15 && bad === 0, `every park bench: seat at ${BENCH.seatH} m, backrest at ${BENCH.backH} m behind it (${rfBenches.length} benches, ${bad} wrong)`);
 }
 
 // 10c. Parked cars collide as drawn: the hood and trunk at the body's height,

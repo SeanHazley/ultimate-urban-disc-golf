@@ -247,19 +247,35 @@ obZone(RF, -432, GARAGE.x0 - 0.4, GARAGE.z0 - 0.4, GARAGE.z1 + 0.4, 'IN THE STRE
 
 // Street furniture: benches (a seat with a backrest) and trash cans on the
 // plaza and along the riverwalk. Discs bounce off them like everything else.
+// A bench collides as it is drawn: the seat (0.46 m) and, along the back
+// edge, the backrest (0.82 m). One 0.82 m block over the whole bench left a
+// disc that landed on the seat resting at the height of the backrest.
+// `face` is the way the seat looks ([dx, dz] along one axis); RF_BENCHES holds
+// the seats, each carrying the bench's centre for drawing.
 export const RF_BENCHES = [];
-function bench(course, x, z, alongX, look = 'parkBench', h = 0.82) {
+export const BENCH = { seatH: 0.46, backH: 0.82, backDepth: 0.13 };
+function bench(course, x, z, face, look = 'parkBench') {
+  const alongX = face[0] === 0;
   const hw = alongX ? 1.1 : 0.32;
   const hd = alongX ? 0.32 : 1.1;
-  const b = solid(course, x - hw, x + hw, z - hd, z + hd, 0, h, 'wood', { look, top: 'slide', faceX: !alongX });
-  if (course === RF) RF_BENCHES.push(b);
-  return b;
+  let [sx0, sx1, sz0, sz1] = [x - hw, x + hw, z - hd, z + hd];
+  let [bx0, bx1, bz0, bz1] = [sx0, sx1, sz0, sz1];
+  const d = BENCH.backDepth;
+  if (face[0] > 0) { bx1 = sx0 + d; sx0 = bx1; }
+  else if (face[0] < 0) { bx0 = sx1 - d; sx1 = bx0; }
+  else if (face[1] > 0) { bz1 = sz0 + d; sz0 = bz1; }
+  else { bz0 = sz1 - d; sz1 = bz0; }
+  const seat = solid(course, sx0, sx1, sz0, sz1, 0, BENCH.seatH, 'wood', { look, top: 'slide', face, cx: x, cz: z });
+  solid(course, bx0, bx1, bz0, bz1, 0, BENCH.backH, 'wood', { look: 'none', top: 'slide', bench: seat });
+  if (course === RF) RF_BENCHES.push(seat);
+  return seat;
 }
-for (const [x, z] of [[127, 30], [127, 62], [127, 90], [161, 42], [161, 70], [161, 90]]) bench(RF, x, z, false);
+// Plaza benches face the middle of the plaza; riverwalk benches face the river.
+for (const [x, z] of [[127, 30], [127, 62], [127, 90], [161, 42], [161, 70], [161, 90]]) bench(RF, x, z, [x < 144 ? 1 : -1, 0]);
 for (const [x, z] of [[125.6, 46], [162.4, 56], [125.6, 104], [162.4, 104]]) post(RF, x, z, 0.32, 1.0, 'trash', 'metal');
 for (const x of [-153, -117, -81, -230, -266, -302, 20, 56, 92]) {
   const z = riverBankZ(x) + 5.4;
-  bench(RF, x, z, true);
+  bench(RF, x, z, [0, -1]);
   post(RF, x + 2.1, z + 0.2, 0.32, 1.0, 'trash', 'metal');
 }
 
