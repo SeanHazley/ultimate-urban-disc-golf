@@ -7888,7 +7888,7 @@ const TUTORIAL_STEPS = {
     dot: 0,
     title: 'Welcome to the tee',
     body: () => 'This is <b>Ballpark Plaza</b>, hole 1 on the Queen City Riverfront: a par 3, so a good score is 3 throws. The camera is flying down the hole to show you the basket.',
-    keys: '<kbd>Enter</kbd> skip the flyover',
+    keys: '<span class="hint-key"><kbd>Enter</kbd> skip the flyover</span><span class="hint-touch">Tap to skip the flyover</span>',
   },
   aim: {
     dot: 1,

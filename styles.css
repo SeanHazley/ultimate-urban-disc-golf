@@ -1296,6 +1296,14 @@ input[type='range']::-moz-range-thumb {
   font-size: 9px;
 }
 
+/* Keyboard wording by default; on a touch screen, the touch wording. */
+.hint-touch { display: none; }
+@media (hover: none) and (pointer: coarse) {
+  .hint-key { display: none; }
+  .hint-touch { display: inline; }
+  .cam-btn kbd { display: none; }
+}
+
 @keyframes sign-drop {
   from { opacity: 0; transform: translate(-50%, -26px) rotate(-2deg); }
   to { opacity: 1; transform: translate(-50%, 0); }
