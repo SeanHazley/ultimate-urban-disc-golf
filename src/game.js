@@ -5570,18 +5570,27 @@ function isTreeCollider(c) {
   return c.canopyR > 0 && c.h >= 2.4 && c.canopyR > c.r * 1.5;
 }
 
+// What spotInsideTree last found in the way: a tree, or a column, table or post.
+let _stanceBlocker = null;
 function spotInsideTree(x, z) {
   const test = (c) => {
     const dx = x - c.x;
     const dz = z - c.z;
     const d2 = dx * dx + dz * dz;
     const trunk = c.r + 0.5;
-    if (d2 < trunk * trunk) return true;
+    if (d2 < trunk * trunk) {
+      _stanceBlocker = c;
+      return true;
+    }
     if (!isTreeCollider(c)) return false;
     // lowR is the drawn foliage spread at head height (measured in world.js);
     // older colliders without it fall back to the flight canopy radius.
     const cr = (c.lowR != null ? c.lowR : c.canopyR * 1.15) + 0.4;
-    return d2 < cr * cr;
+    if (d2 < cr * cr) {
+      _stanceBlocker = c;
+      return true;
+    }
+    return false;
   };
   if (world.queryColliders) {
     let hit = false;
@@ -5611,8 +5620,10 @@ function stanceViewBlocked(x, z) {
   return false;
 }
 
+let stanceBlockedByTree = false;
 function clearStance(lie) {
   if (!stanceViewBlocked(lie.x, lie.z)) return null;
+  stanceBlockedByTree = Boolean(_stanceBlocker && isTreeCollider(_stanceBlocker));
   const h = currentHole();
   const toB = new THREE.Vector2(h.basket[0] - lie.x, h.basket[2] - lie.z);
   const distB = toB.length();
@@ -5648,7 +5659,7 @@ function finishSettle() {
   const stance = clearStance(throwState.lie);
   if (stance) {
     throwState.lie.copy(stance);
-    showToast('UNDER A TREE', 'subtle', 1300, 'Stepped out to take your stance');
+    showToast(stanceBlockedByTree ? 'UNDER A TREE' : 'TIGHT SPOT', 'subtle', 1300, 'Stepped out to take your stance');
   }
   applyShotDefaults(
     Math.hypot(
