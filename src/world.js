@@ -841,6 +841,30 @@ function makeGarageCeilingTex() {
   });
 }
 
+// The underside of the highway deck: girders running with the road every 2 m,
+// a joint every 6 m and an under-deck light (a 6 m repeat). With `lit` only
+// the light, for the emissive map.
+function makeOverpassUnderTex(lit = false) {
+  return rectTex(256, 256, (ctx, W) => {
+    ctx.fillStyle = lit ? '#000000' : '#8e8a82';
+    ctx.fillRect(0, 0, W, W);
+    if (!lit) {
+      noiseRect(ctx, W, W, 12);
+      for (let k = 0; k < 3; k++) {
+        const y = (k * W) / 3;
+        ctx.fillStyle = '#4e4b46';
+        ctx.fillRect(0, y, W, 20);
+        ctx.fillStyle = '#a8a49a';
+        ctx.fillRect(0, y + 20, W, 3);
+      }
+      ctx.fillStyle = '#5c5954';
+      ctx.fillRect(0, 0, 6, W);
+    }
+    ctx.fillStyle = '#fff1c8';
+    ctx.fillRect(W / 2 - 16, W / 6 + 2, 32, 9);
+  });
+}
+
 // Concrete steps, one tread per 0.3 m (a 1.2 m repeat).
 function makeStairTex() {
   return rectTex(128, 128, (ctx, W) => {
@@ -2698,6 +2722,12 @@ export function createWorld(scene) {
       emissive: 0xffffff,
       roughness: 0.95,
     }), 0.22, 0.3, 0.45);
+    const overpassUnderMat = nightLit(std({
+      map: makeOverpassUnderTex(),
+      emissiveMap: makeOverpassUnderTex(true),
+      emissive: 0xffffff,
+      roughness: 0.95,
+    }), 0.55, 0.85, 1.0);
     const blueSteel = std({ color: 0x2e5e8e, roughness: 0.45, metalness: 0.6 });
     const redSteel = std({ color: 0xb8322a, roughness: 0.45, metalness: 0.5 });
     const whiteMat = std({ color: 0xf2f0ea, roughness: 0.6 });
@@ -2732,7 +2762,8 @@ export function createWorld(scene) {
           break;
         }
         case 'overpass': {
-          solidBox(g, s, concreteMat, 6);
+          // px, nx, py, ny (the underside, seen from the plaza), pz, nz
+          solidBox(g, s, [concreteMat, concreteMat, concreteMat, overpassUnderMat, concreteMat, concreteMat], 6);
           addBox(g, concreteMat, s.x - s.hw, s.x + s.hw, s.y1, s.y1 + 0.9, s.z - s.hd, s.z - s.hd + 0.4);
           addBox(g, concreteMat, s.x - s.hw, s.x + s.hw, s.y1, s.y1 + 0.9, s.z + s.hd - 0.4, s.z + s.hd);
           break;
