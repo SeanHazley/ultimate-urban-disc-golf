@@ -807,6 +807,17 @@ input[type='range']::-moz-range-thumb {
   color: var(--ink);
 }
 
+.cam-glyph {
+  display: none;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .cam-sep {
   width: 1px;
   height: 18px;
@@ -1301,7 +1312,9 @@ input[type='range']::-moz-range-thumb {
 @media (hover: none) and (pointer: coarse) {
   .hint-key { display: none; }
   .hint-touch { display: inline; }
-  .cam-btn kbd { display: none; }
+  .cam-btn kbd,
+  button kbd { display: none; }
+  .cam-btn { min-height: 36px; }
 }
 
 @keyframes sign-drop {
@@ -2755,8 +2768,29 @@ td.dim {
     width: auto;
     max-height: 52vh;
   }
-  #minimap,
-  #cam-controls { display: none; }
+  #minimap { display: none; }
+  /* Tighter top bar, so the hole and the score share a line. */
+  #topbar { left: 8px; right: 8px; gap: 6px; }
+  .chip.scores > div { padding: 0 7px; }
+  /* The camera row moves up beside the wind chip as icons (script keeps
+     --cam-top/left/h on it), over the sky or ceiling, not the fairway. */
+  #cam-controls {
+    top: var(--cam-top, 160px);
+    left: var(--cam-left, 8px);
+    right: 8px;
+    bottom: auto;
+    height: var(--cam-h, 44px);
+    transform: none;
+    justify-content: space-between;
+    gap: 1px;
+    padding: 3px;
+  }
+  .cam-label,
+  .cam-sep,
+  .cam-btn kbd { display: none; }
+  .cam-glyph { display: block; }
+  .cam-btn,
+  .cam-btn.cam-icon { flex: 1 1 0; height: 100%; padding: 0; justify-content: center; }
   #flight-telemetry { bottom: 12px; }
   .chip.scores > div:last-child { display: none; }
   .stats-grid { grid-template-columns: repeat(2, 1fr); }

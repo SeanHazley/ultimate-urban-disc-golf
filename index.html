@@ -118,14 +118,14 @@
     </div>
 
     <div id="cam-controls" class="cam-controls" role="toolbar" aria-label="Camera controls">
-      <button id="cam-free-btn" type="button" class="cam-btn" title="Toggle Free Orbit Camera (C)">Orbit <kbd>C</kbd></button>
-      <button id="cam-fit-btn" type="button" class="cam-btn" title="Frame Entire Trajectory (V)">Fit arc <kbd>V</kbd></button>
+      <button id="cam-free-btn" type="button" class="cam-btn" aria-label="Orbit camera" title="Toggle Free Orbit Camera (C)"><svg class="cam-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 12a7 7 0 1 1-2.05-4.95"/><path d="M17.5 3.5v4h-4"/></svg><span class="cam-label">Orbit</span> <kbd>C</kbd></button>
+      <button id="cam-fit-btn" type="button" class="cam-btn" aria-label="Fit the flight arc" title="Frame Entire Trajectory (V)"><svg class="cam-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/><path d="M6.5 16.5Q12 4 17.5 16.5"/></svg><span class="cam-label">Fit arc</span> <kbd>V</kbd></button>
       <span class="cam-sep" aria-hidden="true"></span>
       <button id="cam-zoom-out-btn" type="button" class="cam-btn cam-icon" aria-label="Zoom out" title="Zoom out (−)">−</button>
       <button id="cam-zoom-in-btn" type="button" class="cam-btn cam-icon" aria-label="Zoom in" title="Zoom in (+)">+</button>
       <span class="cam-sep" aria-hidden="true"></span>
-      <button id="cam-peek-btn" type="button" class="cam-btn" title="Peek at Basket Green (L or Tab)">Peek pin <kbd>L</kbd></button>
-      <button id="cam-reset-btn" type="button" class="cam-btn" title="Reset Camera (R)">Reset <kbd>R</kbd></button>
+      <button id="cam-peek-btn" type="button" class="cam-btn" aria-label="Peek at the basket" title="Peek at Basket Green (L or Tab)"><svg class="cam-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 21V3.5"/><path d="M5 4h12l-3 4 3 4H5"/></svg><span class="cam-label">Peek pin</span> <kbd>L</kbd></button>
+      <button id="cam-reset-btn" type="button" class="cam-btn" aria-label="Reset the camera" title="Reset Camera (R)"><svg class="cam-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h12V9.5"/></svg><span class="cam-label">Reset</span> <kbd>R</kbd></button>
     </div>
 
     <div id="toast" class="hidden"></div>
@@ -387,7 +387,7 @@
           </button>
           <button id="title-playtest-btn" type="button" class="trail-item">
             <span class="ti-num">06</span>
-            <span class="ti-copy"><span class="ti-label">Playtest</span><span class="ti-sub">Jump to any hole · <kbd>`</kbd></span></span>
+            <span class="ti-copy"><span class="ti-label">Playtest</span><span class="ti-sub">Jump to any hole<span class="hint-key"> · <kbd>`</kbd></span></span></span>
           </button>
         </nav>
       </div>

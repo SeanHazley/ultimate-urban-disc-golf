@@ -7458,8 +7458,14 @@ function updateCamera(dt) {
     camEaseT = Math.max(0, camEaseT - dt);
   }
   const yaw = facingYaw();
-  const tx = thrower.position.x - Math.sin(yaw) * 3.55 + Math.cos(yaw) * 1.35;
-  const tz = thrower.position.z - Math.cos(yaw) * 3.55 - Math.sin(yaw) * 1.35;
+  // Over the shoulder, with the thrower left of centre: the shot panel takes
+  // the right of the screen, and on a 1024-wide window the thrower stood
+  // wholly behind it. 1.35 m to the side on a wide screen; a phone held
+  // upright sees only ~23 degrees across, and that step put the thrower out
+  // of the picture, so the side step narrows with the screen.
+  const side = 1.35 * THREE.MathUtils.clamp(camera.aspect * camera.aspect, 0.3, 1);
+  const tx = thrower.position.x - Math.sin(yaw) * 3.55 - Math.cos(yaw) * side;
+  const tz = thrower.position.z - Math.cos(yaw) * 3.55 + Math.sin(yaw) * side;
   const lx = thrower.position.x + Math.sin(yaw) * 12;
   const lz = thrower.position.z + Math.cos(yaw) * 12;
 
@@ -7498,7 +7504,7 @@ function updateCamera(dt) {
     throwState.camBehind.set(-Math.sin(yaw), 0, -Math.cos(yaw));
     const ax = thrower.position.x;
     const az = thrower.position.z;
-    const bKey = `${state.courseId}|${Math.round(ax * 20)}|${Math.round(az * 20)}|${Math.round(yaw * 200)}`;
+    const bKey = `${state.courseId}|${Math.round(ax * 20)}|${Math.round(az * 20)}|${Math.round(yaw * 200)}|${Math.round(side * 100)}`;
     if (bKey !== camBehindCacheKey) {
       camBehindCacheKey = bKey;
       let cx = tx;
@@ -7985,12 +7991,33 @@ function frame(now) {
 // panel sits at the side (a wider screen), nothing moves.
 const PANEL_SHIFT_SHARE = 0.25;
 const throwPanelEl = document.getElementById('throw-panel');
+const topbarEl = document.getElementById('topbar');
+const windChipEl = document.getElementById('wind-chip');
+const camControlsEl = document.getElementById('cam-controls');
 let panelShift = 0;
+let camTop = -1;
 function updatePanelViewShift(dt) {
   let target = 0;
-  if (throwPanelEl && state.mode === 'play' && !hudWatching && window.innerWidth <= 640) {
-    const r = throwPanelEl.getBoundingClientRect();
-    if (r.width > window.innerWidth * 0.7) target = Math.max(0, window.innerHeight - r.top) * PANEL_SHIFT_SHARE;
+  if (state.mode === 'play' && window.innerWidth <= 640) {
+    // The camera icons sit beside the wind chip, wherever the top bar wraps
+    // it; under the whole bar if there is no room beside it.
+    if (windChipEl && camControlsEl) {
+      const w = windChipEl.getBoundingClientRect();
+      const roomy = window.innerWidth - 8 - (w.right + 6) >= 180;
+      const top = Math.round(roomy ? w.top : topbarEl.getBoundingClientRect().bottom + 6);
+      const left = roomy ? Math.round(w.right + 6) : 8;
+      const key = top * 10000 + left;
+      if (key !== camTop) {
+        camTop = key;
+        camControlsEl.style.setProperty('--cam-top', `${top}px`);
+        camControlsEl.style.setProperty('--cam-left', `${left}px`);
+        camControlsEl.style.setProperty('--cam-h', `${Math.round(roomy ? w.height : 44)}px`);
+      }
+    }
+    if (throwPanelEl && !hudWatching) {
+      const r = throwPanelEl.getBoundingClientRect();
+      if (r.width > window.innerWidth * 0.7) target = Math.max(0, window.innerHeight - r.top) * PANEL_SHIFT_SHARE;
+    }
   }
   const next = Math.abs(target - panelShift) < 0.5 ? target : panelShift + (target - panelShift) * (1 - Math.exp(-dt * 9));
   if (next === panelShift && (next !== 0) === Boolean(camera.view?.enabled)) return;
