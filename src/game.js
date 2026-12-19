@@ -2263,6 +2263,17 @@ const CHARGE_CYCLE = 1.15; // seconds for one sweep from empty to full
 const CHARGE_SWEET = 0.045; // sweet-spot half-width as a fraction of the range
 const charge = { active: false, start: 0, value: 8, lastHit: false };
 
+// The shot as you set it up, kept for a mulligan: after the disc lands the
+// controls are re-planned for the new spot, and a missed release on the meter
+// changes the power and the aim, so neither is the shot you lined up.
+const SHOT_KEYS = ['discId', 'hand', 'loft', 'hyzer', 'flatHyzer', 'shape', 'angle', 'power', 'targetDist'];
+let shotBeforeRelease = null;
+function captureShot() {
+  const shot = {};
+  for (const k of SHOT_KEYS) shot[k] = throwState[k];
+  return shot;
+}
+
 function meterPct(p) {
   return THREE.MathUtils.clamp(((p - 8) / (MAX_POWER - 8)) * 100, 0, 100);
 }
@@ -2333,6 +2344,7 @@ function releaseCharge() {
     clearReleaseReadout();
     return;
   }
+  shotBeforeRelease = captureShot();
   const range = MAX_POWER - 8;
   const diff = (charge.value - throwState.power) / range;
   powerMeterEl?.classList.remove('charging');
@@ -5471,6 +5483,8 @@ function holeOut() {
 }
 
 function beginThrow() {
+  const lined = shotBeforeRelease || captureShot();
+  shotBeforeRelease = null;
   if (throwBlocked()) return;
   resetCameraOrbit();
   resetBasketPeek();
@@ -5487,6 +5501,7 @@ function beginThrow() {
   else predictedReleaseOrigin(throwState.launchOrigin);
   throwState.savedLie.copy(throwState.lie);
   throwState.savedStrokes = state.strokes;
+  throwState.savedShot = lined;
   state.strokes += 1;
   poseLive.loft = throwState.loft;
   poseLive.hyzer = throwState.hyzer;
@@ -5752,6 +5767,16 @@ function mulliganShot() {
   showTelemetry(false);
   state.strokes = throwState.savedStrokes;
   throwState.lie.copy(throwState.savedLie);
+  // Back to the shot you lined up, to throw again or adjust.
+  if (throwState.savedShot) {
+    Object.assign(throwState, throwState.savedShot);
+    clearReleaseReadout();
+    applyDiscVisuals();
+    syncInputsFromState();
+    poseLive.loft = throwState.loft;
+    poseLive.hyzer = throwState.hyzer;
+    poseLive.power = throwState.power;
+  }
   attachDiscToHand();
   placeThrowerAtLie();
   setControlsEnabled(true);
