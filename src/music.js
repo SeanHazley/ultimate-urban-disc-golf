@@ -4,6 +4,7 @@
 export const COURSE_TRACKS = {
   riverfront: { id: 'riverfront', title: 'Riverfront Shuffle', vibe: 'Blues Rhodes & Slide', bpm: 84 },
   mall: { id: 'mall', title: 'Upper Level', vibe: 'Mall Piano & Harp', bpm: 76 },
+  park: { id: 'park', title: 'Last Ride', vibe: 'Music Box & Cello', bpm: 70 },
   menu: { id: 'menu', title: 'Golden Fairway', vibe: 'Warm Acoustic Prelude', bpm: 78 },
 };
 
@@ -648,6 +649,18 @@ const STINGER_PALETTES = {
     streak: [72, 76, 84],                   // C5 - E5 - C6 bright rising motif
     starWin: [72, 76, 79, 81, 84, 88],      // C5 - E5 - G5 - A5 - C6 - E6 chamber fanfare
   },
+  park: {
+    par: [76, 81],                          // E5 -> A5
+    birdie: [69, 73, 76],                   // A4 - C#5 - E5
+    eagle: [69, 73, 76, 80, 83],            // Amaj9 ascending
+    ace: [69, 73, 76, 80, 81, 85],          // Soaring Amaj9 -> C#6
+    aceChime: [81, 93],                     // A5 + A6 shimmer
+    roundChord: [57, 61, 64, 68, 71],       // Amaj9 swell
+    parked: [76, 81],                       // E5 -> A5 music box chime
+    throwIn: [64, 69, 73, 76, 81],          // E4 -> A5 flourish
+    streak: [69, 73, 81],                   // A4 - C#5 - A5
+    starWin: [69, 73, 76, 78, 81, 85],      // A4 - C#5 - E5 - F#5 - A5 - C#6 fanfare
+  },
 };
 
 const VALID_STINGER_KINDS = new Set([
@@ -664,6 +677,9 @@ function triggerCourseStinger(ctx, bus, noiseBuf, courseId, kind) {
     if (id === 'mall') {
       playNylonHarp(ctx, bus, t, midi, dur, vel);
       playGlockenspiel(ctx, bus, t, midi, dur * 0.9, vel * 0.45);
+    } else if (id === 'park') {
+      playGlockenspiel(ctx, bus, t, midi, dur, vel * 0.8);
+      playNylonHarp(ctx, bus, t, midi - 12, dur, vel * 0.5);
     } else {
       playAcousticGuitar(ctx, bus, t, midi - 12, dur * 1.05, vel * 0.80, { dry: 0.86, wet: 0.34 });
       playGlockenspiel(ctx, bus, t, midi, dur, vel * 0.70);
@@ -705,7 +721,7 @@ function triggerCourseStinger(ctx, bus, noiseBuf, courseId, kind) {
     for (let i = 0; i < pal.roundChord.length; i += 1) {
       playNote(pal.roundChord[i], now + i * 0.075, 1.45, 0.72);
     }
-    if (id === 'mall') {
+    if (id === 'mall' || id === 'park') {
       playFeltPianoCelesta(ctx, bus, now + 0.12, pal.roundChord, 1.65, 0.72, 0.42);
     } else {
       playRhodesChord(ctx, bus, now + 0.10, pal.roundChord, 1.65, 0.68);
@@ -748,7 +764,7 @@ function triggerCourseStinger(ctx, bus, noiseBuf, courseId, kind) {
       playNote(pal.starWin[i], now + fanfareOffsets[i], isFinal ? 1.55 : 0.65, isFinal ? 0.86 : 0.74 + i * 0.02);
     }
     const resolveT = now + 0.50;
-    if (id === 'mall') {
+    if (id === 'mall' || id === 'park') {
       playFeltPianoCelesta(ctx, bus, resolveT, pal.roundChord, 1.85, 0.76, 0.46);
     } else {
       playRhodesChord(ctx, bus, resolveT, pal.roundChord, 1.85, 0.72);
@@ -764,6 +780,7 @@ function triggerCourseStinger(ctx, bus, noiseBuf, courseId, kind) {
 const COURSE_SPACE = {
   riverfront: { delayL: 0.22, delayR: 0.30, feedback: 0.26, dampFreq: 2400, wetReturn: 0.28, swing: 0.2 },
   mall: { delayL: 0.31, delayR: 0.43, feedback: 0.42, dampFreq: 2600, wetReturn: 0.42, swing: 0.03 },
+  park: { delayL: 0.37, delayR: 0.52, feedback: 0.46, dampFreq: 2000, wetReturn: 0.46, swing: 0.1 },
   menu: { delayL: 0.27, delayR: 0.37, feedback: 0.35, dampFreq: 2800, wetReturn: 0.34, swing: 0.08 },
 };
 
@@ -772,6 +789,8 @@ const COURSE_AMBIENCE = {
   riverfront: { baseFreq: 300, windFreqSpan: 240, q: 1.4, baseGain: 0.014, surfRate: 0.07, surfDepth: 60, crickets: false },
   // Indoors: only the hum of the air handling.
   mall: { baseFreq: 170, windFreqSpan: 40, q: 1.1, baseGain: 0.006, surfRate: 0.04, surfDepth: 8, crickets: false },
+  // The old park: wind through the woods, and crickets coming up at dusk.
+  park: { baseFreq: 260, windFreqSpan: 280, q: 1.2, baseGain: 0.016, surfRate: 0.05, surfDepth: 50, crickets: true },
   menu: { baseFreq: 380, windFreqSpan: 240, q: 1.5, baseGain: 0.008, surfRate: 0.10, surfDepth: 25, crickets: false },
 };
 
@@ -1115,9 +1134,54 @@ function scheduleRiverfrontStep(ctx, bus, noiseBuf, bar, step, t, stepDur) {
   });
 }
 
+// STARLIGHT LAKE PARK — "Last Ride" (A minor, 70 BPM): a music box over
+// harp, felt piano and a slow cello, like a ride still turning with no one on it.
+const PARK_SONG = buildSong(
+  [
+    { bass: 45, harp: [57, 60, 64, 69, 72, 69, 64, 60] }, // Am
+    { bass: 41, harp: [53, 57, 60, 65, 69, 65, 60, 57] }, // F
+    { bass: 48, harp: [55, 60, 64, 67, 72, 67, 64, 60] }, // C
+    { bass: 40, harp: [52, 56, 59, 62, 64, 62, 59, 56] }, // E7
+  ],
+  [
+    { bass: 38, harp: [50, 53, 57, 62, 65, 62, 57, 53] }, // Dm
+    { bass: 45, harp: [57, 60, 64, 69, 72, 69, 64, 60] }, // Am
+    { bass: 41, harp: [53, 57, 60, 65, 69, 65, 60, 57] }, // F
+    { bass: 40, harp: [52, 56, 59, 64, 68, 64, 59, 56] }, // E
+  ],
+  [
+    [0, 0, 76, 6, 0.7], [0, 8, 74, 4, 0.62], [0, 12, 72, 4, 0.6],
+    [1, 0, 72, 8, 0.66], [1, 8, 69, 8, 0.6],
+    [2, 0, 67, 4, 0.62], [2, 4, 72, 4, 0.66], [2, 8, 76, 8, 0.7],
+    [3, 0, 71, 8, 0.64], [3, 8, 68, 8, 0.6],
+  ],
+  [
+    [0, 0, 74, 4, 0.66], [0, 4, 77, 4, 0.7], [0, 8, 81, 8, 0.74],
+    [1, 0, 76, 8, 0.7], [1, 8, 72, 8, 0.64],
+    [2, 0, 77, 6, 0.7], [2, 8, 76, 4, 0.66], [2, 12, 72, 4, 0.62],
+    [3, 0, 71, 12, 0.64],
+  ]
+);
+
+function scheduleParkStep(ctx, bus, noiseBuf, bar, step, t, stepDur) {
+  const ch = PARK_SONG.chords[bar];
+  if (step % 2 === 0) {
+    const idx = step / 2;
+    playNylonHarp(ctx, bus, t, ch.harp[idx], stepDur * 4, idx === 0 ? 0.42 : 0.28);
+  }
+  if (step === 0) {
+    playFeltPianoCelesta(ctx, bus, t, [ch.harp[0], ch.harp[1], ch.harp[2], ch.harp[3]], stepDur * 14, 0.42, 0.5);
+    playBass(ctx, bus, t, ch.bass, stepDur * 14, 0.62, 'cello');
+  }
+  playMelodyStep(PARK_SONG.melody, bar, step, (midi, d, vel) => {
+    playGlockenspiel(ctx, bus, t, midi, stepDur * d, vel * 0.72);
+  });
+}
+
 const COURSE_SCHEDULERS = {
   riverfront: scheduleRiverfrontStep,
   mall: scheduleMallStep,
+  park: scheduleParkStep,
   menu: scheduleMenuStep,
 };
 

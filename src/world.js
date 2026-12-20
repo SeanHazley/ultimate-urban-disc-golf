@@ -23,6 +23,14 @@ import {
   ESCALATORS,
   CC_FEATURES,
   CAROUSEL,
+  PARK,
+  LAGOON,
+  DRY_FOUNTAIN,
+  COASTER,
+  FLUME,
+  WHEEL,
+  WHEEL_CAR,
+  coasterPoint,
   URBAN_ZONES,
   SKYBRIDGES_X,
   distToSegment,
@@ -31,7 +39,7 @@ import {
 } from './course.js';
 
 // ---------------------------------------------------------------------------
-// Ultimate Urban Disc Golf: scenery for the two urban courses.
+// Ultimate Urban Disc Golf: scenery for the three urban courses.
 // ---------------------------------------------------------------------------
 
 function mulberry32(a) {
@@ -1860,7 +1868,7 @@ function makeParkBench() {
 
 
 // ===========================================================================
-// The world: two urban courses, each in its own group, swapped in by
+// The world: three urban courses, each in its own group, swapped in by
 // setCourseTheme(). The riverfront is built at once; the mall on first visit.
 // ===========================================================================
 export function createWorld(scene) {
@@ -2124,9 +2132,17 @@ export function createWorld(scene) {
       hemiGround: 0xc4b498, hemiIntensity: 1.05, fillColor: 0xffe6c8, rayColor: 0xfff6dc,
       rayOpacity: 0.0, moteColor: 0xfff6d0, ambient: 0.62, envIntensity: 0.6, indoor: true,
     },
+    // Late afternoon over the old park: a low amber sun and a violet sky.
+    park: {
+      zenith: 0x4a5088, horizon: 0xeab48e, haze: 0xf4c89c, ground: 0x5a5048, sunSky: 0xffd8a0,
+      cloudTint: 0xf6d2c0, cloudCoverage: 0.56, fogColor: 0xc6aa9a, fogNear: 130, fogFar: 780,
+      sunColor: 0xffd4a0, sunIntensity: 1.6, sunOffset: [-66, 54, -50], hemiSky: 0xc4b4d0,
+      hemiGround: 0x6a5a48, hemiIntensity: 0.8, fillColor: 0xa890b8, rayColor: 0xffd4a0,
+      rayOpacity: 0.035, moteColor: 0xffe2b0, ambient: 0.38, envIntensity: 0.45,
+    },
   };
 
-  const ALL_COURSE_IDS = ['riverfront', 'mall'];
+  const ALL_COURSE_IDS = ['riverfront', 'mall', 'park'];
   const courseGroups = {};
   const basketsByCourse = {};
   const teeRibbonsByCourse = {};
@@ -3498,6 +3514,556 @@ export function createWorld(scene) {
     finishCourse(cid);
   };
 
+  // =========================================================================
+  // STARLIGHT LAKE PARK
+  // =========================================================================
+  const parkAnim = { wheel: null, cars: [], lagoon: null };
+  courseBuilders.park = () => {
+    const cid = 'park';
+    const g = courseGroups[cid];
+    const zone = URBAN_ZONES.find((z) => z.course === cid);
+    const prng = mulberry32(0x57a71);
+
+    // --- Ground: cracked asphalt inside, rough field and woods all round ----
+    const lotTex = tex.asphalt.clone();
+    lotTex.repeat.set(1, 1);
+    lotTex.needsUpdate = true;
+    addFlat(g, std({ map: lotTex, color: 0xc4b8a4, roughness: 0.97 }), zone.minX, zone.maxX, zone.minZ, zone.maxZ, 0, 6);
+    const fieldTex = tex.grass.clone();
+    fieldTex.repeat.set(1, 1);
+    fieldTex.needsUpdate = true;
+    addFlat(g, std({ map: fieldTex, color: 0xa09a64, roughness: 1 }), zone.minX - 520, zone.maxX + 520, zone.minZ - 520, zone.maxZ + 520, -0.03, 8);
+    // Weeds through the cracks, and stains where the rain pools.
+    const weedMat = std({ map: fieldTex, color: 0x7d8a4a, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+    const stainMat = std({ color: 0x4a463e, roughness: 1, transparent: true, opacity: 0.35, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+    for (let i = 0; i < 140; i++) {
+      const x = zone.minX + prng() * (zone.maxX - zone.minX);
+      const z = zone.minZ + prng() * (zone.maxZ - zone.minZ);
+      if (COURSE.isInWater(x, z)) continue;
+      const long = prng() < 0.5;
+      const w = long ? 0.4 + prng() * 0.8 : 2 + prng() * 5;
+      const d = long ? 3 + prng() * 9 : 2 + prng() * 5;
+      addFlat(g, prng() < 0.65 ? weedMat : stainMat, x - w / 2, x + w / 2, z - d / 2, z + d / 2, 0.006, 3);
+    }
+
+    // --- Meadow gone to seed, and trees grown up through the park -------------
+    const meadowTex = tex.grass.clone();
+    meadowTex.repeat.set(1, 1);
+    meadowTex.needsUpdate = true;
+    const meadowMat = std({ map: meadowTex, color: 0xa6ac70, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const treeOk = (x, z, pad) => !nearHoleLine(cid, x, z, pad) && !solidAt(x, z, 3) && !postAt(x, z, 2.5) && !COURSE.isInWater(x, z) && COURSE.inPark(x, z);
+    for (const l of LAWNS) {
+      if (l.course !== cid) continue;
+      addFlat(g, meadowMat, l.x0, l.x1, l.z0, l.z1, 0.012, 6);
+      for (let x = l.x0 + 5; x < l.x1 - 3; x += 9) {
+        for (let z = l.z0 + 5; z < l.z1 - 3; z += 9) {
+          const tx = x + (prng() - 0.5) * 6;
+          const tz = z + (prng() - 0.5) * 6;
+          if (prng() < 0.4 || !treeOk(tx, tz, 7)) continue;
+          plantTreeAt(cid, g, tx, tz, 0.8 + prng() * 0.45);
+        }
+      }
+    }
+    // Saplings in the asphalt, here and there.
+    for (let i = 0; i < 40; i++) {
+      const x = zone.minX + 6 + prng() * (zone.maxX - zone.minX - 12);
+      const z = zone.minZ + 6 + prng() * (zone.maxZ - zone.minZ - 12);
+      if (treeOk(x, z, 9)) plantTreeAt(cid, g, x, z, 0.55 + prng() * 0.3);
+    }
+    // Scrub: low bushes along the fences and the booths.
+    const bushGeo = new THREE.IcosahedronGeometry(1, 0);
+    const bushMats = [mats.leafA, mats.leafB, mats.leafC];
+    for (let i = 0; i < 260; i++) {
+      const x = zone.minX + prng() * (zone.maxX - zone.minX);
+      const z = zone.minZ + prng() * (zone.maxZ - zone.minZ);
+      if (!treeOk(x, z, 3)) continue;
+      const s = 0.4 + prng() * 0.7;
+      const b = add(g, bushGeo, bushMats[i % 3], x, s * 0.45, z, prng() * 6, true, true);
+      b.scale.set(s * (1 + prng() * 0.6), s * 0.8, s * (1 + prng() * 0.6));
+    }
+    // The woods beyond the fences.
+    for (let i = 0; i < 170; i++) {
+      const side = i % 4;
+      const t = prng();
+      const out = 6 + prng() * 70;
+      const x = side === 0 ? zone.minX - out : side === 1 ? zone.maxX + out : zone.minX - 60 + t * (zone.maxX - zone.minX + 120);
+      const z = side === 2 ? zone.maxZ + out : side === 3 ? zone.minZ - out - 20 : zone.minZ - 40 + t * (zone.maxZ - zone.minZ + 80);
+      if (side === 3 && Math.abs(x - PARK.gate.x) < 40) continue; // the old parking lot in front of the gate
+      const tree = prng() < 0.5 ? makeTree(prng, 1 + prng() * 0.5, false, mats) : makeLollyTree(prng, 1 + prng() * 0.5, mats);
+      tree.position.set(x, 0, z);
+      g.add(tree);
+    }
+    // Starlight Lake itself, past the woods to the north.
+    {
+      const geo = new THREE.CircleGeometry(1, 64);
+      geo.rotateX(-Math.PI / 2);
+      const lake = new THREE.Mesh(geo, std({ color: 0x4a5a6a, roughness: 0.1, metalness: 0.4 }));
+      lake.scale.set(420, 1, 150);
+      lake.position.set(1690, -0.01, 420);
+      lake.userData.noBatch = true;
+      g.add(lake);
+    }
+
+    // --- The flume lagoon and its island ----------------------------------------------
+    {
+      const L = LAGOON;
+      const n = tex.waterNormal.clone();
+      n.repeat.set(10, 8);
+      n.needsUpdate = true;
+      parkAnim.lagoon = n;
+      const water = new THREE.Mesh(new THREE.CircleGeometry(1, 96).rotateX(-Math.PI / 2), std({
+        color: 0x3c4a32, roughness: 0.12, metalness: 0.3, normalMap: n, normalScale: new THREE.Vector2(0.3, 0.3),
+        polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+      }));
+      water.scale.set(L.rx, 1, L.rz);
+      water.position.set(L.x, 0.03, L.z);
+      water.receiveShadow = true;
+      water.userData.noBatch = true;
+      g.add(water);
+      const mud = std({ color: 0x5a4a36, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+      const islandMat = std({ map: meadowTex, color: 0xa6ac70, roughness: 1, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
+      const bank = new THREE.Mesh(new THREE.RingGeometry(0.985, 1.05, 96).rotateX(-Math.PI / 2), mud);
+      bank.scale.set(L.rx, 1, L.rz);
+      bank.position.set(L.x, 0.02, L.z);
+      bank.userData.noBatch = true;
+      g.add(bank);
+      for (const isl of L.islands) {
+        const top = new THREE.Mesh(new THREE.CircleGeometry(isl.r, 40).rotateX(-Math.PI / 2), islandMat);
+        top.position.set(isl.x, 0.045, isl.z);
+        top.receiveShadow = true;
+        g.add(top);
+        const rim = new THREE.Mesh(new THREE.CylinderGeometry(isl.r, isl.r + 0.5, 0.2, 40, 1, true), mud);
+        rim.position.set(isl.x, 0.0, isl.z);
+        g.add(rim);
+      }
+      // Reeds and cattails round the water's edge.
+      const reedGeo = new THREE.ConeGeometry(0.05, 1, 4);
+      const reedMat = std({ color: 0x6a7a3a, roughness: 1 });
+      for (let i = 0; i < 220; i++) {
+        const a = prng() * Math.PI * 2;
+        const k = 0.94 + prng() * 0.12;
+        const x = L.x + Math.cos(a) * L.rx * k;
+        const z = L.z + Math.sin(a) * L.rz * k;
+        if (nearHoleLine(cid, x, z, -2)) continue;
+        const h = 0.8 + prng() * 1.2;
+        const r = add(g, reedGeo, reedMat, x, h / 2, z, 0, false, false);
+        r.scale.y = h;
+        r.rotation.z = (prng() - 0.5) * 0.3;
+      }
+    }
+
+    // --- Materials ---------------------------------------------------------------------
+    const plankTex = (base, paint) => rectTex(128, 128, (ctx, W, H) => {
+      ctx.fillStyle = base;
+      ctx.fillRect(0, 0, W, H);
+      for (let i = 0; i < 8; i++) {
+        ctx.fillStyle = `rgba(20, 12, 6, ${0.1 + ((i * 37) % 5) * 0.03})`;
+        ctx.fillRect((i * W) / 8, 0, 2, H);
+      }
+      if (paint) {
+        // Paint peeling back to the grey wood.
+        for (let i = 0; i < 26; i++) {
+          ctx.fillStyle = paint;
+          ctx.globalAlpha = 0.55 + ((i * 13) % 7) * 0.05;
+          ctx.fillRect((i * 53) % 128, (i * 31) % 128, 10 + ((i * 7) % 30), 6 + ((i * 11) % 20));
+        }
+        ctx.globalAlpha = 1;
+      }
+      noiseRect(ctx, W, H, 26);
+    });
+    const greyWood = std({ map: plankTex('#8a8070', null), roughness: 0.95 });
+    const whiteWood = std({ map: plankTex('#b4aa98', '#e4ddcc'), roughness: 0.9 });
+    const redWood = std({ map: plankTex('#7a6656', '#a8463a'), roughness: 0.9 });
+    const rust = std({ color: 0x7a4a2e, roughness: 0.85, metalness: 0.4 });
+    const ironMat = std({ color: 0x2e2a28, roughness: 0.6, metalness: 0.6 });
+    const brickMat = std({ map: tex.concrete, color: 0x8e5240, roughness: 0.95 });
+    const stoneMat = std({ map: tex.concrete, color: 0xa49c8c, roughness: 0.95 });
+    const roofTin = std({ color: 0x6a5a4a, roughness: 0.8, metalness: 0.35 });
+    const deckStringer = std({ map: plankTex('#a49a88', '#d8d0c0'), roughness: 0.9 });
+    const coasterPaint = std({ color: 0xd0c8b8, roughness: 0.9 });
+    const linkMat = std({ map: makeChainLinkTex(), color: 0xb0aaa0, transparent: true, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.6, metalness: 0.5 });
+    const label = (text, bg, fg, w, h) => std({ map: makeLabelTex(text, bg, fg, w, h), roughness: 0.8 });
+    // A face drawn once across one side of a box mesh (its local x, y, z):
+    // `side` is 'px', 'nx' or 'nz'.
+    function faceDecal(mesh, mat, side, w, h, y = 0) {
+      const d = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+      const p = mesh.geometry.parameters;
+      if (side === 'px') { d.position.set(p.width / 2 + 0.02, y, 0); d.rotation.y = Math.PI / 2; }
+      else if (side === 'nx') { d.position.set(-p.width / 2 - 0.02, y, 0); d.rotation.y = -Math.PI / 2; }
+      else { d.position.set(0, y, -p.depth / 2 - 0.02); d.rotation.y = Math.PI; }
+      // Into world space beside the mesh (batching does not look inside meshes).
+      const yaw = mesh.rotation.y;
+      const c = Math.cos(yaw);
+      const sn = Math.sin(yaw);
+      const { x: lx, y: ly, z: lz } = d.position;
+      d.position.set(mesh.position.x + lx * c + lz * sn, mesh.position.y + ly, mesh.position.z - lx * sn + lz * c);
+      d.rotation.y += yaw;
+      d.receiveShadow = true;
+      g.add(d);
+      return d;
+    }
+
+    // A run of chain-link from (ax, az) to (bx, bz) on rusty posts.
+    function fenceRun(ax, az, bx, bz, h) {
+      const len = Math.hypot(bx - ax, bz - az);
+      const yaw = -Math.atan2(bz - az, bx - ax);
+      const geo = new THREE.PlaneGeometry(len, h);
+      const uv = geo.attributes.uv;
+      for (let k = 0; k < uv.count; k++) uv.setXY(k, (uv.getX(k) * len) / 0.6, (uv.getY(k) * h) / 0.6);
+      const m = new THREE.Mesh(geo, linkMat);
+      m.position.set((ax + bx) / 2, h / 2, (az + bz) / 2);
+      m.rotation.y = yaw;
+      m.castShadow = true;
+      m.userData.noBatch = true;
+      g.add(m);
+      const n = Math.max(1, Math.round(len / 3));
+      for (let i = 0; i <= n; i++) {
+        const p = add(g, unitBox, rust, ax + ((bx - ax) * i) / n, (h + 0.1) / 2, az + ((bz - az) * i) / n, 0, true, false);
+        p.scale.set(0.07, h + 0.1, 0.07);
+      }
+      const rail = add(g, unitBox, rust, (ax + bx) / 2, h, (az + bz) / 2, yaw, false, false);
+      rail.scale.set(len, 0.05, 0.05);
+    }
+    // The back and side fences stand on the boundary, so they are only drawn.
+    const FH = PARK.fenceH;
+    fenceRun(zone.minX, PARK.gate.z, zone.minX, zone.maxZ, FH);
+    fenceRun(zone.maxX, PARK.gate.z, zone.maxX, zone.maxZ, FH);
+    fenceRun(zone.minX, zone.maxZ, zone.maxX - 140, zone.maxZ, FH);
+    fenceRun(zone.maxX - 128, zone.maxZ, zone.maxX, zone.maxZ, FH);
+
+    // --- Booths, the gate, the coaster, the flume ------------------------------------
+    const BOOTH_NAMES = [
+      'RING TOSS', 'DUCK POND', 'BALLOON DARTS', 'MILK BOTTLES', 'SKEE ROLL', 'HI STRIKER', 'WATER RACE', 'GUESS YOUR WEIGHT',
+      'COIN PITCH', 'SHOOTING GALLERY', 'HOOP SHOT', 'FROG BOG', 'TEDDY GRAB', 'CORK GUN', 'FISH BOWL', 'BOTTLE RING',
+    ];
+    const boothFront = (k) => {
+      const t = rectTex(256, 256, (ctx, W, Hh) => {
+        const hues = ['#b0402e', '#2e6a8a', '#c89a2a', '#4a7a3a'];
+        // Faded awning stripes along the top
+        for (let i = 0; i < 10; i++) {
+          ctx.fillStyle = i % 2 ? '#d8cfb8' : hues[k % 4];
+          ctx.fillRect((i * W) / 10, 0, W / 10 + 1, Hh * 0.16);
+        }
+        ctx.fillStyle = '#1e1a16';
+        ctx.fillRect(0, Hh * 0.16, W, Hh * 0.18);
+        ctx.fillStyle = '#e8d6a0';
+        ctx.font = `bold ${Math.round(Hh * 0.11)}px "Big Shoulders Display", "Arial Black", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(BOOTH_NAMES[k % BOOTH_NAMES.length], W / 2, Hh * 0.255, W * 0.92);
+        // The dark stall, a shelf of sun-bleached prizes, the counter
+        ctx.fillStyle = '#16130f';
+        ctx.fillRect(W * 0.06, Hh * 0.36, W * 0.88, Hh * 0.38);
+        for (let i = 0; i < 9; i++) {
+          ctx.fillStyle = ['#a07a8a', '#8a9aa8', '#b0a070', '#7a9a7a'][(i + k) % 4];
+          ctx.beginPath();
+          ctx.arc(W * (0.13 + i * 0.093), Hh * 0.5, W * 0.03, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = '#5a4a3a';
+        ctx.fillRect(W * 0.06, Hh * 0.56, W * 0.88, Hh * 0.03);
+        ctx.fillStyle = '#7a6656';
+        ctx.fillRect(0, Hh * 0.74, W, Hh * 0.26);
+        ctx.fillStyle = hues[(k + 2) % 4];
+        ctx.globalAlpha = 0.45;
+        ctx.fillRect(0, Hh * 0.8, W, Hh * 0.08);
+        ctx.globalAlpha = 1;
+        noiseRect(ctx, W, Hh, 34);
+      });
+      return std({ map: t, roughness: 0.9 });
+    };
+
+    for (const s of SOLIDS) {
+      if (s.course !== cid) continue;
+      switch (s.look) {
+        case 'parkFence':
+          fenceRun(s.x - s.hw, s.z, s.x + s.hw, s.z, s.y1);
+          break;
+        case 'gatePillar': {
+          solidBox(g, s, brickMat, 2);
+          addBox(g, stoneMat, s.x - s.hw - 0.15, s.x + s.hw + 0.15, s.y1 - 0.01, s.y1 + 0.25, s.z - s.hd - 0.15, s.z + s.hd + 0.15);
+          add(g, new THREE.SphereGeometry(0.35, 12, 8), furn.lampGlass, s.x, s.y1 + 0.6, s.z, 0, false, false);
+          break;
+        }
+        case 'gateSign': {
+          const t = rectTex(1024, 192, (ctx, W, Hh) => {
+            ctx.fillStyle = '#2a2234';
+            ctx.fillRect(0, 0, W, Hh);
+            ctx.strokeStyle = '#c8a050';
+            ctx.lineWidth = 10;
+            ctx.strokeRect(12, 12, W - 24, Hh - 24);
+            ctx.fillStyle = '#e8c870';
+            ctx.font = `bold ${Math.round(Hh * 0.5)}px "Big Shoulders Display", "Arial Black", sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            // One letter has fallen off.
+            ctx.fillText('STARLIGHT LAKE PA K', W / 2, Hh * 0.56, W * 0.88);
+            for (let i = 0; i < 28; i++) {
+              ctx.fillStyle = i % 5 === 3 ? '#3a3430' : '#fff0c0';
+              ctx.beginPath();
+              ctx.arc(30 + (i * (W - 60)) / 27, 30, 7, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            noiseRect(ctx, W, Hh, 30);
+          });
+          const face = nightLit(std({ map: t, emissiveMap: t, emissive: 0xffffff, roughness: 0.7 }), 0.02, 0.1, 0.3);
+          solidBox(g, s, [ironMat, ironMat, ironMat, ironMat, face, face], s.hw * 2, s.y1 - s.y0);
+          break;
+        }
+        case 'ticketBooth': {
+          const front = label('TICKETS', '#a8463a', '#f0e0c0', 256, 96);
+          const m = solidBox(g, s, [redWood, redWood, roofTin, roofTin, redWood, redWood], 2);
+          faceDecal(m, front, 'nz', s.hw * 2 - 0.4, 0.7, s.y1 - s.y0 - 0.9 - (s.y1 - s.y0) / 2 + 0.45);
+          addBox(g, roofTin, s.x - s.hw - 0.4, s.x + s.hw + 0.4, s.y1, s.y1 + 0.15, s.z - s.hd - 0.4, s.z + s.hd + 0.4);
+          break;
+        }
+        case 'parkMap': {
+          const t = rectTex(512, 384, (ctx, W, Hh) => {
+            ctx.fillStyle = '#8aa070';
+            ctx.fillRect(0, 0, W, Hh);
+            ctx.fillStyle = '#4a7aa0';
+            ctx.beginPath();
+            ctx.ellipse(W * 0.26, Hh * 0.68, W * 0.12, Hh * 0.14, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.lineWidth = 8;
+            ctx.strokeStyle = '#7a4a2a';
+            ctx.beginPath();
+            ctx.ellipse(W * 0.26, Hh * 0.26, W * 0.15, Hh * 0.15, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.strokeStyle = '#c8302a';
+            ctx.beginPath();
+            ctx.arc(W * 0.8, Hh * 0.42, W * 0.08, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.fillStyle = '#d8c8a0';
+            ctx.fillRect(W * 0.45, Hh * 0.1, W * 0.1, Hh * 0.8);
+            ctx.fillStyle = '#c8302a';
+            ctx.beginPath();
+            ctx.arc(W * 0.5, Hh * 0.86, 10, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#2a2234';
+            ctx.font = 'bold 34px "Big Shoulders Display", "Arial Black", sans-serif';
+            ctx.fillText('PARK MAP', 18, 42);
+            ctx.font = 'bold 18px "Arial Black", sans-serif';
+            ctx.fillText('YOU ARE HERE', W * 0.56, Hh * 0.88);
+            noiseRect(ctx, W, Hh, 40);
+          });
+          const face = std({ map: t, roughness: 0.8 });
+          solidBox(g, s, [ironMat, ironMat, ironMat, ironMat, ironMat, face], s.hw * 2, s.y1 - s.y0, 1.0, s.y1);
+          for (const lx of [s.x - s.hw + 0.2, s.x + s.hw - 0.2]) addBox(g, ironMat, lx - 0.06, lx + 0.06, 0, 1.0, s.z - 0.06, s.z + 0.06);
+          break;
+        }
+        case 'booth': {
+          const m = solidBox(g, s, [redWood, redWood, roofTin, roofTin, greyWood, greyWood], 2);
+          faceDecal(m, boothFront(s.booth), s.face > 0 ? 'px' : 'nx', s.hd * 2, s.y1 - s.y0);
+          if (s.fallen) {
+            // Fallen in: the roof has slid off the back.
+            const slab = add(g, unitBox, roofTin, s.x - s.face * (s.hw + 1.3), 0.9, s.z, 0, true, true);
+            slab.scale.set(3.0, 0.1, s.hd * 2 + 0.6);
+            slab.rotation.z = s.face * 0.55;
+          } else {
+            addBox(g, roofTin, s.x - s.hw - 0.1, s.x + s.hw + 0.1, s.y1, s.y1 + 0.12, s.z - s.hd - 0.1, s.z + s.hd + 0.1);
+          }
+          break;
+        }
+        case 'coasterDeck': {
+          const p0 = coasterPoint(s.phi);
+          const p1 = coasterPoint(s.phi + (Math.PI * 2) / COASTER.n);
+          const len = Math.hypot(p1.x - p0.x, p1.z - p0.z);
+          const seg = new THREE.Group();
+          seg.position.set((p0.x + p1.x) / 2, (p0.h + p1.h) / 2, (p0.z + p1.z) / 2);
+          seg.rotation.set(0, s.yaw, Math.atan2(p1.h - p0.h, len), 'YZX');
+          const L = Math.hypot(len, p1.h - p0.h) + 0.08;
+          const W2 = COASTER.gauge * 2 + 0.6;
+          const deck = new THREE.Mesh(unitBox, deckStringer);
+          deck.scale.set(L, COASTER.deck - 0.12, W2);
+          deck.position.y = -(COASTER.deck + 0.12) / 2;
+          deck.castShadow = true;
+          deck.receiveShadow = true;
+          seg.add(deck);
+          for (const zz of [-0.72, 0.72]) {
+            const r = new THREE.Mesh(unitBox, ironMat);
+            r.scale.set(L, 0.12, 0.12);
+            r.position.set(0, -0.06, zz);
+            seg.add(r);
+          }
+          for (const zz of [-W2 / 2 + 0.05, W2 / 2 - 0.05]) {
+            const r = new THREE.Mesh(unitBox, coasterPaint);
+            r.scale.set(L, 0.1, 0.08);
+            r.position.set(0, -0.1, zz);
+            seg.add(r);
+          }
+          g.add(seg);
+          break;
+        }
+        case 'coasterBrace':
+          solidBox(g, s, coasterPaint, 1);
+          break;
+        case 'coasterCar': {
+          const body = std({ color: [0xa8463a, 0x2e6a8a, 0xc89a2a][s.car % 3], roughness: 0.6, metalness: 0.3 });
+          solidBox(g, s, body, 1, 1, s.y0, s.y1 - 0.3);
+          const back = add(g, unitBox, body, s.x, s.y1 - 0.15, s.z, s.yaw, true, true);
+          back.scale.set(0.25, 0.3, s.hd * 2);
+          break;
+        }
+        case 'flumeTower': {
+          const m = solidBox(g, s, [greyWood, greyWood, roofTin, roofTin, greyWood, greyWood], 2);
+          faceDecal(m, label('LOG FLUME', '#2e6a8a', '#f0e0c0', 512, 128), 'px', s.hd * 2 - 0.3, 1.0, s.y1 / 2 - 1.2);
+          break;
+        }
+        case 'flume': {
+          const len = s.hw * 2;
+          const seg = new THREE.Group();
+          seg.position.set(s.x, (s.hA + s.hB) / 2, s.z);
+          seg.rotation.set(0, s.yaw, Math.atan2(s.hB - s.hA, len), 'YZX');
+          const L = Math.hypot(len, s.hB - s.hA);
+          const floor = new THREE.Mesh(unitBox, greyWood);
+          floor.scale.set(L, 0.25, FLUME.width);
+          floor.position.y = -0.575;
+          floor.castShadow = true;
+          seg.add(floor);
+          for (const zz of [-FLUME.width / 2 + 0.06, FLUME.width / 2 - 0.06]) {
+            const side = new THREE.Mesh(unitBox, whiteWood);
+            side.scale.set(L, 0.95, 0.12);
+            side.position.set(0, -0.225, zz);
+            side.castShadow = true;
+            seg.add(side);
+          }
+          if (s.slot === 1 && s.hB > 3 && s.hB < 4.6) {
+            // A log boat stuck halfway down.
+            const log = new THREE.Mesh(unitBox, std({ color: 0x6a4a2a, roughness: 0.9 }));
+            log.scale.set(2.6, 0.5, FLUME.width - 0.4);
+            log.position.y = -0.2;
+            seg.add(log);
+          }
+          g.add(seg);
+          break;
+        }
+        case 'wheelDeck':
+          solidBox(g, s, greyWood, 2);
+          break;
+        case 'parkBench':
+          makeBenchFor(g, s);
+          break;
+        default:
+          break;
+      }
+    }
+
+    // --- Posts: coaster legs, turnstiles, lamps, bins, the mascot -------------------
+    for (const p of POSTS) {
+      if (p.course !== cid) continue;
+      if (p.look === 'coasterLeg' || p.look === 'flumeStilt') {
+        const m = add(g, unitBox, p.look === 'coasterLeg' ? coasterPaint : greyWood, p.x, p.h / 2, p.z);
+        m.scale.set(p.r * 2, p.h, p.r * 2);
+      } else if (p.look === 'turnstile') {
+        add(g, unitBox, rust, p.x, 0.5, p.z).scale.set(0.3, 1.0, 0.5);
+        for (let k = 0; k < 3; k++) {
+          const arm = add(g, unitBox, furn.steel, p.x + 0.45, 0.9 - k * 0.04, p.z, (k * Math.PI * 2) / 3, false, false);
+          arm.scale.set(0.7, 0.04, 0.04);
+        }
+      } else if (p.look === 'parkLamp') {
+        const pole = add(g, new THREE.CylinderGeometry(0.08, 0.14, 1, 8), ironMat, p.x, p.h / 2, p.z);
+        pole.scale.y = p.h;
+        // Some globes are long gone.
+        if (Math.abs(Math.round(p.x * 3 + p.z)) % 3 !== 0) add(g, new THREE.SphereGeometry(0.3, 12, 8), furn.lampGlass, p.x, p.h + 0.2, p.z, 0, false, false);
+      } else if (p.look === 'trash') {
+        makeTrash(g, p.x, p.z, rust);
+      } else if (p.look === 'mascot') {
+        // The park's mascot, a star-headed boy, waving from his pedestal.
+        add(g, new THREE.CylinderGeometry(p.r, p.r * 1.1, 1.4, 16), stoneMat, p.x, 0.7, p.z);
+        add(g, new THREE.CylinderGeometry(0.32, 0.4, 1.2, 10), stoneMat, p.x, 2.0, p.z);
+        const head = add(g, new THREE.OctahedronGeometry(0.42, 0), stoneMat, p.x, 2.95, p.z);
+        head.rotation.z = Math.PI / 4;
+        const arm = add(g, unitBox, stoneMat, p.x + 0.35, 2.75, p.z, 0, true, false);
+        arm.scale.set(0.14, 0.8, 0.14);
+        arm.rotation.z = -0.5;
+      }
+    }
+    {
+      const F = DRY_FOUNTAIN;
+      const wall = new THREE.Mesh(new THREE.CylinderGeometry(F.r + 0.32, F.r + 0.32, 0.6, 48, 1, true), stoneMat);
+      wall.position.set(F.x, 0.3, F.z);
+      g.add(wall);
+      const inner = new THREE.Mesh(new THREE.CylinderGeometry(F.r - 0.32, F.r - 0.32, 0.6, 48, 1, true), std({ color: 0x6a6458, roughness: 1, side: THREE.BackSide }));
+      inner.position.set(F.x, 0.3, F.z);
+      g.add(inner);
+      const top = new THREE.Mesh(new THREE.RingGeometry(F.r - 0.32, F.r + 0.32, 48).rotateX(-Math.PI / 2), stoneMat);
+      top.position.set(F.x, 0.6, F.z);
+      g.add(top);
+      const bowl = new THREE.Mesh(new THREE.CircleGeometry(F.r - 0.32, 40).rotateX(-Math.PI / 2), std({ color: 0x5a5444, roughness: 1 }));
+      bowl.position.set(F.x, 0.01, F.z);
+      g.add(bowl);
+    }
+
+    // --- The Ferris wheel --------------------------------------------------------------
+    {
+      const W = WHEEL;
+      const paint = std({ color: 0xd8cfc0, roughness: 0.7, metalness: 0.3 });
+      const legGeoW = new THREE.CylinderGeometry(0.25, 0.3, 1, 10);
+      for (const sz of [-1, 1]) {
+        for (const sx of [-1, 1]) {
+          const m = new THREE.Mesh(legGeoW, paint);
+          orientY(m, new THREE.Vector3(W.x + sx * W.legSpread, 0, W.z + sz * W.legZ), new THREE.Vector3(W.x, W.hubY, W.z + sz * W.legZ));
+          m.castShadow = true;
+          g.add(m);
+        }
+      }
+      const axle = add(g, new THREE.CylinderGeometry(0.5, 0.5, W.legZ * 2 + 0.6, 16), ironMat, W.x, W.hubY, W.z);
+      axle.rotation.x = Math.PI / 2;
+      const rig = new THREE.Group();
+      rig.userData.noBatch = true;
+      rig.position.set(W.x, W.hubY, W.z);
+      const spin = new THREE.Group();
+      const rimGeo = new THREE.TorusGeometry(W.r, 0.14, 6, 120);
+      const innerGeo = new THREE.TorusGeometry(W.r * 0.55, 0.1, 6, 80);
+      for (const zz of [-W.rimHalf, W.rimHalf]) {
+        for (const geo of [rimGeo, innerGeo]) {
+          const rim = new THREE.Mesh(geo, paint);
+          rim.position.z = zz;
+          rim.castShadow = true;
+          spin.add(rim);
+        }
+        for (let k = 0; k < W.spokes; k++) {
+          const a = (k / W.spokes) * Math.PI * 2;
+          const sp = new THREE.Mesh(unitBox, paint);
+          sp.scale.set(W.r, 0.1, 0.1);
+          sp.position.set((Math.cos(a) * W.r) / 2, (Math.sin(a) * W.r) / 2, zz);
+          sp.rotation.z = a;
+          sp.castShadow = true;
+          spin.add(sp);
+        }
+      }
+      const carMats = [0x2e6a8a, 0xa8463a, 0xc89a2a, 0x4a7a3a].map((c) => std({ color: c, roughness: 0.6, metalness: 0.3 }));
+      parkAnim.cars = [];
+      for (let k = 0; k < W.cars; k++) {
+        const a = (k / W.cars) * Math.PI * 2;
+        const pivot = new THREE.Group();
+        pivot.position.set(Math.cos(a) * W.r, Math.sin(a) * W.r, 0);
+        const bar = new THREE.Mesh(unitBox, ironMat);
+        bar.scale.set(0.08, WHEEL_CAR.drop - WHEEL_CAR.hy, 0.08);
+        bar.position.y = -(WHEEL_CAR.drop - WHEEL_CAR.hy) / 2;
+        pivot.add(bar);
+        const cab = new THREE.Mesh(unitBox, carMats[k % 4]);
+        cab.scale.set(WHEEL_CAR.hx * 2, WHEEL_CAR.hy * 2, WHEEL_CAR.hz * 2);
+        cab.position.y = -WHEEL_CAR.drop;
+        cab.castShadow = true;
+        pivot.add(cab);
+        const roof = new THREE.Mesh(unitBox, roofTin);
+        roof.scale.set(WHEEL_CAR.hx * 2 + 0.2, 0.08, WHEEL_CAR.hz * 2 + 0.2);
+        roof.position.y = -WHEEL_CAR.drop + WHEEL_CAR.hy + 0.04;
+        pivot.add(roof);
+        spin.add(pivot);
+        parkAnim.cars.push(pivot);
+      }
+      rig.add(spin);
+      g.add(rig);
+      parkAnim.wheel = spin;
+    }
+
+    registerPosts(cid);
+    finishCourse(cid);
+  };
+
 
   // =========================================================================
   // Tees, baskets and putting circles for every hole
@@ -4066,6 +4632,10 @@ export function createWorld(scene) {
       }
       return out;
     },
+    /** How far the Ferris wheel has turned, or null off the park. */
+    wheelAngle() {
+      return parkAnim.wheel && currentThemeId === 'park' ? parkAnim.wheel.rotation.z : null;
+    },
     update(t, windVec) {
       skyUniforms.uTime.value = t;
       foliageWindUniforms.uTime.value = t;
@@ -4097,6 +4667,17 @@ export function createWorld(scene) {
         }
         for (const j of mallAnim.jets) {
           j.mesh.scale.y = j.base * (0.9 + Math.sin(t * 3.1 + j.phase) * 0.1);
+        }
+      } else if (active === 'park') {
+        if (parkAnim.lagoon) {
+          parkAnim.lagoon.offset.x = (t * 0.008) % 1;
+          parkAnim.lagoon.offset.y = (t * 0.012) % 1;
+        }
+        if (parkAnim.wheel) {
+          // The wheel creaks round in the wind; its cars hang level.
+          const a = t * WHEEL.spin;
+          parkAnim.wheel.rotation.z = a;
+          for (const c of parkAnim.cars) c.rotation.z = -a;
         }
       }
 
@@ -4149,7 +4730,7 @@ export function createWorld(scene) {
         shadowDirty = true;
       }
       // The mall's moving parts cast shadows that change every frame.
-      if (active === 'mall' && !perfMode) shadowDirty = true;
+      if ((active === 'mall' || active === 'park') && !perfMode) shadowDirty = true;
     },
   };
 }

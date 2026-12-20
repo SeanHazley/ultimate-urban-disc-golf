@@ -2,7 +2,7 @@
   "name": "ultimate-urban-disc-golf",
   "version": "1.0.0",
   "private": true,
-  "description": "Ultimate Urban Disc Golf — two urban courses, built on the 3D Disc Golf engine",
+  "description": "Ultimate Urban Disc Golf — three urban courses, built on the 3D Disc Golf engine",
   "scripts": {
     "start": "node scripts/build-single.mjs && node serve.js --open",
     "serve": "node serve.js",

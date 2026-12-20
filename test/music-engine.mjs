@@ -260,15 +260,16 @@ function pumpScheduler(ctx, seconds, stepSec = 0.05) {
 
 try {
   // 1. Contract check: COURSE_TRACKS
-  const expectedIds = ['riverfront', 'mall', 'menu'];
-  const courseIds = ['riverfront', 'mall'];
+  const expectedIds = ['riverfront', 'mall', 'park', 'menu'];
+  const courseIds = ['riverfront', 'mall', 'park'];
   assert(
     expectedIds.every((id) => COURSE_TRACKS[id] && COURSE_TRACKS[id].id === id),
-    'COURSE_TRACKS contains both urban courses + menu'
+    'COURSE_TRACKS contains the three urban courses + menu'
   );
   assert(COURSE_TRACKS.riverfront.title === 'Riverfront Shuffle' && COURSE_TRACKS.riverfront.bpm === 84, 'riverfront metadata matches contract');
   assert(COURSE_TRACKS.mall.title === 'Upper Level' && COURSE_TRACKS.mall.bpm === 76, 'mall metadata matches contract');
-  assert(Object.keys(COURSE_TRACKS).length === 3, 'no tracks left over from the outdoor courses');
+  assert(COURSE_TRACKS.park.title === 'Last Ride' && COURSE_TRACKS.park.bpm === 70, 'park metadata matches contract');
+  assert(Object.keys(COURSE_TRACKS).length === 4, 'no tracks left over from the outdoor courses');
   assert(COURSE_TRACKS.menu.title === 'Golden Fairway' && COURSE_TRACKS.menu.bpm === 78, 'menu metadata matches contract');
 
   // 2. Engine API & idempotent attach

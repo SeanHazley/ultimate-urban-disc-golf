@@ -3,6 +3,9 @@ import {
   COURSES,
   URBAN_WATER,
   FOUNTAIN,
+  LAGOON,
+  WHEEL,
+  WHEEL_CAR,
   riverBankZ,
   SOLIDS,
   POSTS,
@@ -2651,6 +2654,124 @@ function carouselHorseContact(f) {
   return null;
 }
 
+// --- The Ferris wheel ----------------------------------------------------------
+// It turns, so like the horses only the live flight meets its hub, rims,
+// spokes and cars, where they are drawn this frame. A disc left lying on a
+// car's roof is up on the wheel: out.
+const WHEEL_PART = { x: WHEEL.x, z: WHEEL.z, r: 0.2, h: WHEEL.hubY, mat: 'metal', label: 'ON THE WHEEL' };
+const WHEEL_STEP = (Math.PI * 2) / WHEEL.spokes;
+const CAR_STEP = (Math.PI * 2) / WHEEL.cars;
+
+// Moves the disc out of a part along (nx, ny, nz) to `gap` from it and
+// bounces it off, relative to the part's own motion (ux, uy).
+function wheelKnock(f, nx, ny, nz, push, ux = 0, uy = 0) {
+  f.pos.x += nx * push;
+  f.pos.y += ny * push;
+  f.pos.z += nz * push;
+  f.vel.y -= uy;
+  bounceOff(f.vel, nx, ny, nz, 'metal', ux, 0);
+  f.vel.y += uy;
+  f.spin = Math.max(0.2, f.spin * 0.5);
+  f.hyzer = THREE.MathUtils.clamp(f.hyzer + (Math.random() - 0.5) * 0.5, -1.3, 1.3);
+  const h = Math.hypot(nx, nz);
+  return { kind: 'trunk', nx: h > 1e-6 ? nx / h : 0, nz: h > 1e-6 ? nz / h : 0, c: WHEEL_PART };
+}
+
+function wheelContact(f) {
+  if (state.courseId !== 'park' || !world.wheelAngle) return null;
+  const ang = world.wheelAngle();
+  if (ang == null) return null;
+  const W = WHEEL;
+  const C = WHEEL_CAR;
+  const p = f.pos;
+  const dx = p.x - W.x;
+  const dy = p.y - W.hubY;
+  const dz = p.z - W.z;
+  const outer = W.r + C.drop + C.hy + 1;
+  if (Math.abs(dz) > W.legZ + 1 || dx * dx + dy * dy > outer * outer) return null;
+  const rho = Math.hypot(dx, dy);
+  const rx = rho > 1e-6 ? dx / rho : 1;
+  const ry = rho > 1e-6 ? dy / rho : 0;
+  // The hub and its axle.
+  if (rho < 0.5 + DISC_R && Math.abs(dz) < W.legZ + 0.3) return wheelKnock(f, rx, ry, 0, 0.5 + DISC_R + 0.01 - rho);
+  // The rims, outer and inner, on both faces of the wheel.
+  for (const zr of [-W.rimHalf, W.rimHalf]) {
+    const ez = dz - zr;
+    if (Math.abs(ez) > 0.5) continue;
+    for (const [R, tube] of [[W.r, 0.14], [W.r * 0.55, 0.1]]) {
+      const er = rho - R;
+      const d = Math.hypot(er, ez);
+      const reach = tube + DISC_R;
+      if (d >= reach) continue;
+      const nx = d > 1e-6 ? (er * rx) / d : rx;
+      const ny = d > 1e-6 ? (er * ry) / d : ry;
+      const nz = d > 1e-6 ? ez / d : 0;
+      return wheelKnock(f, nx, ny, nz, reach + 0.01 - d);
+    }
+    // The spokes, hub to rim.
+    if (rho < W.r) {
+      for (let k = 0; k < W.spokes; k++) {
+        const a = ang + k * WHEEL_STEP;
+        const c = Math.cos(a);
+        const sn = Math.sin(a);
+        const along = THREE.MathUtils.clamp(dx * c + dy * sn, 0, W.r);
+        const ex = dx - c * along;
+        const ey = dy - sn * along;
+        const d = Math.hypot(ex, ey, ez);
+        const reach = 0.07 + DISC_R;
+        if (d >= reach) continue;
+        const nx = d > 1e-6 ? ex / d : -sn;
+        const ny = d > 1e-6 ? ey / d : c;
+        const nz = d > 1e-6 ? ez / d : 0;
+        return wheelKnock(f, nx, ny, nz, reach + 0.01 - d, -W.spin * along * sn, W.spin * along * c);
+      }
+    }
+  }
+  // The cars, hanging level below the rim.
+  if (Math.abs(dz) < C.hz + DISC_R) {
+    for (let k = 0; k < W.cars; k++) {
+      const a = ang + k * CAR_STEP;
+      const cx = W.r * Math.cos(a);
+      const cy = W.r * Math.sin(a) - C.drop;
+      const ox = dx - cx;
+      const oy = dy - cy;
+      if (Math.abs(ox) > C.hx + DISC_R || Math.abs(oy) > C.hy + DISC_R) continue;
+      const qx = THREE.MathUtils.clamp(ox, -C.hx, C.hx);
+      const qy = THREE.MathUtils.clamp(oy, -C.hy, C.hy);
+      const qz = THREE.MathUtils.clamp(dz, -C.hz, C.hz);
+      let ex = ox - qx;
+      let ey = oy - qy;
+      let ez = dz - qz;
+      let d = Math.hypot(ex, ey, ez);
+      if (d >= DISC_R) continue;
+      let push;
+      if (d < 1e-6) {
+        // Inside the box: out the nearest face.
+        const fx = C.hx - Math.abs(ox);
+        const fy = C.hy - Math.abs(oy);
+        const fz = C.hz - Math.abs(dz);
+        ex = ey = ez = 0;
+        if (fy <= fx && fy <= fz) { ey = Math.sign(oy) || 1; push = fy + DISC_R + 0.01; }
+        else if (fx <= fz) { ex = Math.sign(ox) || 1; push = fx + DISC_R + 0.01; }
+        else { ez = Math.sign(dz) || 1; push = fz + DISC_R + 0.01; }
+        d = 1;
+      } else {
+        ex /= d;
+        ey /= d;
+        ez /= d;
+        push = DISC_R + 0.01 - d;
+      }
+      const ux = -W.spin * W.r * Math.sin(a);
+      const uy = W.spin * W.r * Math.cos(a);
+      const hit = wheelKnock(f, ex, ey, ez, push, ux, uy);
+      // Come to rest on the roof, and it carries you round: out.
+      if (ey > 0.7 && Math.hypot(f.vel.x - ux, f.vel.y - uy, f.vel.z) < ROOF_STAY) f.roofOut = WHEEL_PART;
+      return hit;
+    }
+  }
+  return null;
+}
+
 function orientFlyingDisc(f) {
   const n = f.normal;
   if (!n || !Number.isFinite(n.x)) return;
@@ -4035,6 +4156,14 @@ const MAP_PALETTES = {
     buildingEdge: 'rgba(246, 226, 200, 0.3)', overhead: 'rgba(220, 200, 176, 0.14)',
     ob: 'rgba(214, 64, 52, 0.22)', obEdge: 'rgba(236, 96, 80, 0.55)', post: 'rgba(246, 236, 220, 0.5)',
   },
+  park: {
+    bgInner: '#24222a', bgOuter: '#121116', contour: 'rgba(220, 180, 200, 0.05)',
+    fairway: 'rgba(226, 200, 160, 0.2)', fairwayActive: 'rgba(246, 210, 150, 0.42)',
+    green: 'rgba(240, 196, 120, 0.3)', water: '#3a5a4a', shore: 'rgba(150, 130, 100, 0.4)',
+    ground: '#2e2c2e', lawn: 'rgba(110, 130, 70, 0.5)', building: 'rgba(130, 104, 90, 0.88)',
+    buildingEdge: 'rgba(240, 214, 190, 0.28)', overhead: 'rgba(214, 200, 180, 0.22)',
+    ob: 'rgba(214, 64, 52, 0.22)', obEdge: 'rgba(236, 96, 80, 0.55)', post: 'rgba(236, 226, 210, 0.5)',
+  },
 };
 
 // Draws a course's buildings, walls, water, lawns and out-of-bounds ground
@@ -4074,6 +4203,12 @@ function drawUrbanFeatures(ctx, mapX, mapZ, scaleX, scaleZ, courseId, pal, detai
     ctx.beginPath();
     ctx.ellipse(mapX(wb.x), mapZ(wb.z), wb.rx * scaleX, wb.rz * scaleZ, 0, 0, Math.PI * 2);
     ctx.fill();
+    for (const isl of wb.islands || []) {
+      ctx.fillStyle = pal.lawn;
+      ctx.beginPath();
+      ctx.ellipse(mapX(isl.x), mapZ(isl.z), isl.r * scaleX, isl.r * scaleZ, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
   for (const o of OB_ZONES) {
     if (o.course !== courseId) continue;
@@ -4089,8 +4224,14 @@ function drawUrbanFeatures(ctx, mapX, mapZ, scaleX, scaleZ, courseId, pal, detai
   // Overhead structures you can fly under: decks, balconies, bridges.
   ctx.fillStyle = pal.overhead;
   for (const sd of SOLIDS) {
-    if (sd.course !== courseId || sd.y0 < 1.5 || sd.y0 > 9.5) continue;
+    if (sd.course !== courseId || sd.y0 < 1.5 || (sd.y0 > 9.5 && sd.label !== 'ON THE COASTER')) continue;
     poly(solidCorners(sd));
+    ctx.fill();
+  }
+  // The Ferris wheel, edge on from above.
+  if (courseId === 'park') {
+    ctx.fillStyle = pal.building;
+    rect(WHEEL.x - WHEEL.r, WHEEL.x + WHEEL.r, WHEEL.z - WHEEL.rimHalf - 0.6, WHEEL.z + WHEEL.rimHalf + 0.6);
     ctx.fill();
   }
   // Everything standing on the ground.
@@ -5876,7 +6017,8 @@ function settleLie(reason, label = '') {
   if (reason === 'water') {
     state.strokes += 1;
     const body = isInWater(disc.position.x, disc.position.z);
-    showToast(body && body.kind === 'fountain' ? 'IN THE FOUNTAIN · +1' : body && body.kind === 'river' ? 'IN THE RIVER · +1' : 'WATER · +1', 'bad', 1400);
+    const where = { fountain: 'IN THE FOUNTAIN', river: 'IN THE RIVER', lagoon: 'IN THE LAGOON' }[body && body.kind] || 'WATER';
+    showToast(`${where} · +1`, 'bad', 1400);
     playSplash(disc.position);
     particleFX.splash(disc.position);
     throwState.lie.copy(walkToSafe(throwState.lastDry));
@@ -6143,6 +6285,63 @@ function playSongbird() {
   }
 }
 
+// A crow, two or three harsh caws from somewhere off in the trees.
+function playCrow() {
+  if (!audioCtx || audioCtx.state !== 'running') return;
+  const t0 = audioCtx.currentTime;
+  const caws = 2 + Math.floor(Math.random() * 2);
+  const base = 520 + Math.random() * 160;
+  let pan = null;
+  if (audioCtx.createStereoPanner) {
+    pan = audioCtx.createStereoPanner();
+    pan.pan.value = (Math.random() - 0.5) * 1.6;
+    pan.connect(sfxDest());
+  }
+  for (let i = 0; i < caws; i++) {
+    const st = t0 + i * (0.36 + Math.random() * 0.1);
+    const dur = 0.2 + Math.random() * 0.06;
+    const o = audioCtx.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(base * 1.12, st);
+    o.frequency.exponentialRampToValueAtTime(base * 0.78, st + dur);
+    const bp = audioCtx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 1300;
+    bp.Q.value = 1.6;
+    const g = audioCtx.createGain();
+    g.gain.setValueAtTime(0.0001, st);
+    g.gain.exponentialRampToValueAtTime(0.02, st + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.0001, st + dur);
+    o.connect(bp).connect(g).connect(pan || sfxDest());
+    o.start(st);
+    o.stop(st + dur + 0.02);
+  }
+}
+
+// Old metal giving in the wind: a slow, low groan.
+function playCreak() {
+  if (!audioCtx || audioCtx.state !== 'running') return;
+  const t0 = audioCtx.currentTime;
+  const dur = 0.9 + Math.random() * 0.8;
+  const f0 = 90 + Math.random() * 60;
+  const o = audioCtx.createOscillator();
+  o.type = 'sawtooth';
+  o.frequency.setValueAtTime(f0, t0);
+  o.frequency.linearRampToValueAtTime(f0 * (1.3 + Math.random() * 0.4), t0 + dur * 0.6);
+  o.frequency.linearRampToValueAtTime(f0 * 1.1, t0 + dur);
+  const bp = audioCtx.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.frequency.value = 700;
+  bp.Q.value = 6;
+  const g = audioCtx.createGain();
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(0.012, t0 + dur * 0.3);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(bp).connect(g).connect(sfxDest());
+  o.start(t0);
+  o.stop(t0 + dur + 0.02);
+}
+
 let lastAmbientGainT = -1;
 
 // Traffic on the highway over the Riverfront's first tee: a low rumble that
@@ -6225,6 +6424,16 @@ const WATER_SOUNDS = [
     filters: [['highpass', 900], ['lowpass', 6000]],
     gain: null,
   },
+  {
+    // The park's lagoon: still water, a soft lap at the reeds.
+    course: 'park',
+    range: 30,
+    level: 0.022,
+    swell: true,
+    dist: (x, z) => Math.max(0, (Math.hypot((x - LAGOON.x) / LAGOON.rx, (z - LAGOON.z) / LAGOON.rz) - 1) * Math.min(LAGOON.rx, LAGOON.rz)),
+    filters: [['highpass', 220], ['lowpass', 1100]],
+    gain: null,
+  },
 ];
 
 function startWaterLoop(w) {
@@ -6287,15 +6496,23 @@ const ORGAN_TUNE = [
   ['C', [[76, 1], [74, 1], [76, 1]]],
   ['C', [[72, 3]]],
 ];
-const ORGAN_RANGE = 40;
-const organ = { gain: null, next: 0, bar: 0, zone: 1 };
+// Where the music comes from: the mall's carousel, and in the park a
+// calliope left running in the ticket shed by the wheel, worn out of tune.
+const ORGAN_SOURCES = {
+  mall: { x: CAROUSEL.x, z: CAROUSEL.z, r: CAROUSEL.roofR, range: 40, level: 0.2, worn: false },
+  park: { x: WHEEL.x + 16, z: WHEEL.z - 8, r: 2, range: 46, level: 0.12, worn: true },
+};
+const organ = { gain: null, next: 0, bar: 0, zone: 1, worn: false };
 const midiHz = (m) => 440 * Math.pow(2, (m - 69) / 12);
 
 function organNote(freq, t, dur, level, type) {
+  // A worn calliope drops a note now and then, and every pipe is off pitch.
+  if (organ.worn && Math.random() < 0.14) return;
   const o = audioCtx.createOscillator();
   const g = audioCtx.createGain();
   o.type = type;
-  o.frequency.setValueAtTime(freq, t);
+  o.frequency.setValueAtTime(organ.worn ? freq * Math.pow(2, (Math.random() - 0.5) * 0.06) : freq, t);
+  if (organ.worn) o.frequency.linearRampToValueAtTime(freq * 0.985, t + dur);
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(level, t + 0.012);
   g.gain.setValueAtTime(level, t + Math.max(0.02, dur - 0.05));
@@ -6324,9 +6541,10 @@ function scheduleOrganBar(bar, t0) {
 }
 
 function carouselNearness() {
-  if (state.mode !== 'play' || state.courseId !== 'mall') return 0;
-  const d = Math.max(0, Math.hypot(camera.position.x - CAROUSEL.x, camera.position.z - CAROUSEL.z) - CAROUSEL.roofR);
-  return THREE.MathUtils.clamp(1 - d / ORGAN_RANGE, 0, 1);
+  const src = ORGAN_SOURCES[state.courseId];
+  if (state.mode !== 'play' || !src) return 0;
+  const d = Math.max(0, Math.hypot(camera.position.x - src.x, camera.position.z - src.z) - src.r);
+  return THREE.MathUtils.clamp(1 - d / src.range, 0, 1);
 }
 
 function tickCarouselOrgan() {
@@ -6350,7 +6568,9 @@ function tickCarouselOrgan() {
     lp.frequency.value = 2600;
     organ.gain.connect(lp).connect(sfxDest());
   }
-  organ.gain.gain.setTargetAtTime(0.2 * near * near, now, 0.3);
+  const src = ORGAN_SOURCES[state.courseId];
+  organ.worn = src.worn;
+  organ.gain.gain.setTargetAtTime(src.level * near * near, now, 0.3);
   // Pick up where the tune would be, as if it had been playing all along.
   if (organ.next < now) {
     const barLen = 3 * ORGAN_BEAT;
@@ -6454,8 +6674,11 @@ function tickAmbientSounds(t) {
 
   if (t > nextBirdTime) {
     nextBirdTime = t + 5.5 + Math.random() * 6.5;
-    // City sparrows outside; none in the mall.
-    if (!activeCourse().indoor) playSongbird();
+    // City sparrows outside; none in the mall; crows over the old park.
+    if (state.courseId === 'park') {
+      if (Math.random() < 0.6) playCrow();
+      else playCreak();
+    } else if (!activeCourse().indoor) playSongbird();
   }
   tickTraffic(t);
 }
@@ -7969,7 +8192,7 @@ let hudWatching = false;
 // Optional zero-overhead ?perf live diagnostics overlay (off unless ?perf in URL)
 const PERF_ENABLED = new URLSearchParams(location.search).has('perf');
 // ?debug exposes the live game to the console for play-testing.
-if (new URLSearchParams(location.search).has('debug')) window.__dg = { state, throwState, camera, scene, world, renderer, applyShotDefaults, placeThrowerAtLie, updatePreview, landMark, makeFlight, stepThrow, treeInteraction, carouselHorseContact, finishRound, openLiveScorecard, updateCamera, thrower, sound: () => ({ ctx: audioCtx && audioCtx.state, organ: organ.gain && organ.gain.gain.value, zone: organ.zone, escalator: escalatorHum.gain && escalatorHum.gain.gain.value }) };
+if (new URLSearchParams(location.search).has('debug')) window.__dg = { state, throwState, camera, scene, world, renderer, applyShotDefaults, placeThrowerAtLie, updatePreview, landMark, makeFlight, stepThrow, treeInteraction, carouselHorseContact, wheelContact, camOrbit, finishRound, openLiveScorecard, updateCamera, thrower, sound: () => ({ ctx: audioCtx && audioCtx.state, organ: organ.gain && organ.gain.gain.value, zone: organ.zone, escalator: escalatorHum.gain && escalatorHum.gain.gain.value }) };
 let perfOverlayEl = null;
 let perfBootMs = 0;
 let perfLastFlush = 0;
@@ -8141,7 +8364,7 @@ function frame(now) {
           solidHitEffects(f.solidHit, speed);
           f.solidHit = null;
         }
-        const tc = treeInteraction(f) || carouselHorseContact(f);
+        const tc = treeInteraction(f) || carouselHorseContact(f) || wheelContact(f);
         if (tc) {
           throwState.pos.copy(f.pos);
           throwState.vel.copy(f.vel);

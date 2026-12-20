@@ -1,4 +1,4 @@
-// Layout and collision checks for the two urban courses.
+// Layout and collision checks for the three urban courses.
 import * as COURSE from '../src/course.js';
 import { createFlight, stepFlight, powerForDistance, recommendedDisc } from '../src/flight.js';
 
@@ -49,10 +49,10 @@ for (const exp of [
   assert(exp in COURSE, `export ${exp} exists in src/course.js`);
 }
 
-// 2. Two urban courses, five holes each
+// 2. Three urban courses, five holes each
 const keys = Object.keys(COURSES);
-assert(keys.length === 2 && keys.includes('riverfront') && keys.includes('mall'), `riverfront and mall are the only courses (got ${keys.join(', ')})`);
-assert(ALL_HOLES.length === 10, `ALL_HOLES has 10 holes (got ${ALL_HOLES.length})`);
+assert(keys.length === 3 && ['riverfront', 'mall', 'park'].every((k) => keys.includes(k)), `riverfront, mall and park are the courses (got ${keys.join(', ')})`);
+assert(ALL_HOLES.length === 15, `ALL_HOLES has 15 holes (got ${ALL_HOLES.length})`);
 for (const key of keys) {
   const c = COURSES[key];
   assert(c.holes.length === 5, `${key} has 5 holes`);
@@ -62,6 +62,8 @@ for (const key of keys) {
 }
 assert(coursePar(COURSES.riverfront) === 18, `Queen City Riverfront par 18 (got ${coursePar(COURSES.riverfront)})`);
 assert(coursePar(COURSES.mall) === 18, `The Mall par 18 (got ${coursePar(COURSES.mall)})`);
+assert(coursePar(COURSES.park) === 18, `Starlight Lake Park par 18 (got ${coursePar(COURSES.park)})`);
+assert(!COURSES.park.indoor, 'the park is outdoors');
 assert(COURSES.mall.indoor === true && COURSES.mall.holes.every((h) => h.indoor), 'the mall and its holes are indoor');
 
 // 3. Every tee, corner and basket is a playable lie inside its course
@@ -430,7 +432,7 @@ for (const h of ALL_HOLES) {
 
 // 11. OB zones and zones are well formed
 assert(OB_ZONES.every((o) => o.x1 > o.x0 && o.z1 > o.z0 && typeof o.label === 'string'), 'OB zones are well formed and labelled');
-assert(URBAN_ZONES.length === 2, 'one play zone per course');
+assert(URBAN_ZONES.length === 3, 'one play zone per course');
 
 if (failed) {
   console.error(`\n${failed} course-layout assertion(s) failed`);

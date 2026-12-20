@@ -1,7 +1,8 @@
 /**
  * Ultimate Urban Disc Golf — course layouts.
  *
- * Two five-hole urban courses: a downtown riverfront and a two-story mall.
+ * Three five-hole urban courses: a downtown riverfront, a two-story mall and
+ * an abandoned amusement park.
  * Everything that plays (walls, ceilings, balconies, roofs, posts, water and
  * out-of-bounds ground) is plain data here, so the flight physics, the aim
  * guide, the scenery and the maps all read the same layout.
@@ -20,6 +21,7 @@ export const BASKET_SCALE = 1.15;
 export const URBAN_ZONES = [
   { course: 'riverfront', minX: -432, maxX: 262, minZ: -150, maxZ: 205, ground: 'concrete' },
   { course: 'mall', minX: 864, maxX: 1256, minZ: -106, maxZ: 118, ground: 'tile' },
+  { course: 'park', minX: 1500, maxX: 1880, minZ: -160, maxZ: 176, ground: 'concrete' },
 ];
 
 // ---------------------------------------------------------------------------
@@ -28,7 +30,12 @@ export const URBAN_ZONES = [
 // ---------------------------------------------------------------------------
 export const RIVER = { course: 'riverfront', kind: 'river', x: 0, z: -420, rx: 1100, rz: 360 };
 export const FOUNTAIN = { course: 'mall', kind: 'fountain', x: 1013, z: -12, rx: 4.5, rz: 4.5 };
-export const URBAN_WATER = [RIVER, FOUNTAIN];
+// The park's flume lagoon, with a round island in it (dry ground).
+export const LAGOON = {
+  course: 'park', kind: 'lagoon', x: 1585, z: -55, rx: 46, rz: 38,
+  islands: [{ x: 1585, z: -62, r: 9 }],
+};
+export const URBAN_WATER = [RIVER, FOUNTAIN, LAGOON];
 
 /** z of the river's north bank at x. */
 export function riverBankZ(x) {
@@ -77,6 +84,18 @@ function post(course, x, z, r, h, look, mat = 'metal') {
   const p = { course, x, z, r, h, look, mat };
   POSTS.push(p);
   return p;
+}
+
+/**
+ * A box along a line: centred on cx/cz, `len` long in the direction (ux, uz)
+ * and `wid` across it. For beams, trusses and anything set at an angle.
+ */
+function beam(course, cx, cz, ux, uz, len, wid, y0, y1, mat, extra = {}) {
+  const l = Math.hypot(ux, uz) || 1;
+  const s = solid(course, cx - len / 2, cx + len / 2, cz - wid / 2, cz + wid / 2, y0, y1, mat, extra);
+  // Local +x runs along (cos yaw, -sin yaw).
+  s.yaw = Math.atan2(-uz / l, ux / l);
+  return s;
 }
 
 function postLine(course, pts, spacing, r, h, look, mat) {
@@ -523,6 +542,205 @@ export const TABLE = { r: 0.55, h: 0.78, stoolR: 0.17, stoolH: 0.46, stoolRing: 
   }
 }
 
+
+// ===========================================================================
+// STARLIGHT LAKE PARK — an amusement park, closed since 1979 and overgrown
+// The front gate opens on the midway; a wooden coaster circles the north
+// west, the log flume drops into the lagoon to the south west, and the Ferris
+// wheel stands alone in the east.
+// ===========================================================================
+const PK = 'park';
+export const PARK = {
+  gate: { x: 1700, z: -112, half: 6, pillar: 1.1, h: 9, lintelY0: 6.2, lintelY1: 8.2 },
+  fenceH: 3.0,
+  midway: { west: 1680, east: 1720, z0: -24, z1: 116 },
+};
+
+// Chain-link along the front, broken only by the gate. The gate's lintel
+// spans the opening overhead: duck under it, and landing on it is out.
+{
+  const G = PARK.gate;
+  const wx = G.x - G.half - G.pillar * 2;
+  const ex = G.x + G.half + G.pillar * 2;
+  const fence = { look: 'parkFence', label: 'ON THE FENCE', top: 'ob' };
+  solid(PK, 1500, wx, G.z - 0.06, G.z + 0.06, 0, PARK.fenceH, 'fence', fence);
+  solid(PK, ex, 1880, G.z - 0.06, G.z + 0.06, 0, PARK.fenceH, 'fence', fence);
+  solid(PK, wx, G.x - G.half, G.z - 1.1, G.z + 1.1, 0, G.h, 'brick', { look: 'gatePillar', label: 'ON THE GATE', top: 'ob' });
+  solid(PK, G.x + G.half, ex, G.z - 1.1, G.z + 1.1, 0, G.h, 'brick', { look: 'gatePillar', label: 'ON THE GATE', top: 'ob' });
+  solid(PK, G.x - G.half, G.x + G.half, G.z - 0.8, G.z + 0.8, G.lintelY0, G.lintelY1, 'metal', { look: 'gateSign', label: 'ON THE GATE', top: 'ob' });
+  // Ticket booths outside the gate, the turnstiles just inside it.
+  for (const bx of [G.x - 15, G.x + 15]) {
+    solid(PK, bx - 1.6, bx + 1.6, G.z - 6.2, G.z - 3.0, 0, 2.8, 'wood', { look: 'ticketBooth' });
+  }
+  for (let tx = G.x - 5; tx <= G.x + 5; tx += 2) post(PK, tx, G.z + 4, 0.2, 1.0, 'turnstile', 'metal');
+  // The park map, rusting on its frame inside the gate.
+  solid(PK, G.x + 8, G.x + 11.5, -58, -57.7, 0, 2.5, 'metal', { look: 'parkMap', top: 'ob', label: 'ON THE SIGN' });
+}
+
+// The midway: game booths down both sides, a few fallen in. Their roofs are
+// out; a collapsed one is low enough to come to rest on.
+export const PARK_BOOTHS = [];
+{
+  const M = PARK.midway;
+  let k = 0;
+  for (const z of [-18, -2, 14, 30, 62, 78, 94, 110]) {
+    for (const side of [-1, 1]) {
+      const fallen = (k * 7 + 3) % 9 === 0;
+      const x0 = side < 0 ? M.west - 8 : M.east;
+      const x1 = x0 + 8;
+      const b = solid(PK, x0, x1, z - 6, z + 6, 0, fallen ? 2.1 : 3.4, 'wood', {
+        look: 'booth', label: 'ON THE BOOTH', top: fallen ? 'slide' : 'ob', face: -side, booth: k, fallen,
+      });
+      if (fallen) b.yaw = side * 0.12;
+      PARK_BOOTHS.push(b);
+      k += 1;
+    }
+  }
+  // Lamp posts and bins down the middle of the walk.
+  for (const z of [-10, 22, 70, 102]) {
+    post(PK, M.west + 2.5, z, 0.16, 6.5, 'parkLamp');
+    post(PK, M.east - 2.5, z, 0.16, 6.5, 'parkLamp');
+    post(PK, M.west + 2.5, z + 4, 0.32, 1.0, 'trash', 'metal');
+  }
+  for (const z of [6, 86]) {
+    bench(PK, M.west + 1.2, z, [1, 0]);
+    bench(PK, M.east - 1.2, z + 3, [-1, 0]);
+  }
+}
+// The drained fountain halfway up: a stone rim round a dry bowl, and the
+// statue of the park's mascot in the middle.
+export const DRY_FOUNTAIN = { x: 1690, z: 46, r: 5.5 };
+postRing(PK, DRY_FOUNTAIN.x, DRY_FOUNTAIN.z, DRY_FOUNTAIN.r, 0.32, 0.6, 'fountainRim', 'stone');
+post(PK, DRY_FOUNTAIN.x, DRY_FOUNTAIN.z, 0.8, 3.4, 'mascot', 'stone');
+
+// The wooden coaster: a loop round the north west on bents (a pair of legs
+// with cross braces) every few metres. Under the high side you can thread a
+// throw between the legs; landing on the track is out.
+export const COASTER = { x: 1585, z: 110, rx: 52, rz: 40, n: 64, gauge: 1.5, deck: 0.55, minH: 2.4 };
+export function coasterHeight(phi) {
+  return Math.max(COASTER.minH, 6.5 + 4 * Math.cos(phi) + 1.5 * Math.cos(3 * phi));
+}
+export function coasterPoint(phi) {
+  return { x: COASTER.x + COASTER.rx * Math.cos(phi), z: COASTER.z + COASTER.rz * Math.sin(phi), h: coasterHeight(phi) };
+}
+export const COASTER_BENTS = [];
+{
+  const C = COASTER;
+  for (let i = 0; i < C.n; i++) {
+    const a0 = (i / C.n) * Math.PI * 2;
+    const a1 = ((i + 1) / C.n) * Math.PI * 2;
+    const p0 = coasterPoint(a0);
+    const p1 = coasterPoint(a1);
+    const ux = p1.x - p0.x;
+    const uz = p1.z - p0.z;
+    const len = Math.hypot(ux, uz);
+    // The track deck slopes from this bent to the next. It collides as three
+    // boxes, each from under its lower end to its upper one, so the solid
+    // is never more than a few centimetres off the drawn track.
+    for (let k = 0; k < 3; k++) {
+      const ha = p0.h + ((p1.h - p0.h) * k) / 3;
+      const hb = p0.h + ((p1.h - p0.h) * (k + 1)) / 3;
+      const t = (k + 0.5) / 3;
+      beam(PK, p0.x + ux * t, p0.z + uz * t, ux, uz, len / 3 + 0.1, C.gauge * 2 + 0.6, Math.min(ha, hb) - C.deck, Math.max(ha, hb), 'wood', {
+        look: k === 0 ? 'coasterDeck' : 'none', label: 'ON THE COASTER', top: 'ob', phi: a0, h0: p0.h, h1: p1.h, len,
+      });
+    }
+    // The bent at p0: two legs across the track, braced at one or two heights.
+    const nx = -uz / len;
+    const nz = ux / len;
+    for (const sd of [-1, 1]) post(PK, p0.x + nx * C.gauge * sd, p0.z + nz * C.gauge * sd, 0.14, p0.h - C.deck, 'coasterLeg', 'wood');
+    const braces = [];
+    if (p0.h >= 5) braces.push(0.45);
+    if (p0.h >= 8.5) braces.push(0.75);
+    for (const f of braces) {
+      const y = p0.h * f;
+      beam(PK, p0.x, p0.z, nx, nz, C.gauge * 2 + 0.3, 0.2, y, y + 0.22, 'wood', { look: 'coasterBrace', label: 'ON THE COASTER', top: 'ob' });
+    }
+    COASTER_BENTS.push({ x: p0.x, z: p0.z, h: p0.h, nx, nz, braces });
+  }
+  // A train of three cars left at the station on the low west side.
+  for (let k = 0; k < 3; k++) {
+    const phi = Math.PI - 0.05 + k * 0.05;
+    const p = coasterPoint(phi);
+    const q = coasterPoint(phi + 0.01);
+    beam(PK, p.x, p.z, q.x - p.x, q.z - p.z, 2.2, 1.7, p.h, p.h + 0.85, 'metal', {
+      look: 'coasterCar', label: 'ON THE COASTER', top: 'ob', car: k,
+    });
+  }
+}
+
+// The log flume: its launch tower, then a trough on stilts sloping down into
+// the lagoon. On top of either is out.
+export const FLUME = {
+  tower: { x: 1641, z: 33, half: 2.2, h: 8.2 },
+  path: [[1640, 30, 7.4], [1637, 6, 5.2], [1632, -16, 3.2], [1622, -38, 0.9]],
+  width: 1.8,
+};
+{
+  const T = FLUME.tower;
+  solid(PK, T.x - T.half, T.x + T.half, T.z - T.half, T.z + T.half, 0, T.h, 'wood', { look: 'flumeTower', label: 'ON THE FLUME', top: 'ob' });
+  const P = FLUME.path;
+  for (let i = 0; i < P.length - 1; i++) {
+    const [ax, az, ah] = P[i];
+    const [bx, bz, bh] = P[i + 1];
+    const len = Math.hypot(bx - ax, bz - az);
+    const n = Math.ceil(len / 3);
+    for (let k = 0; k < n; k++) {
+      const t0 = k / n;
+      const t1 = (k + 1) / n;
+      const h = ah + (bh - ah) * t1;
+      const cx = ax + (bx - ax) * (t0 + t1) / 2;
+      const cz = az + (bz - az) * (t0 + t1) / 2;
+      const hA = ah + (bh - ah) * t0;
+      beam(PK, cx, cz, bx - ax, bz - az, len / n + 0.05, FLUME.width, Math.max(0, Math.min(hA, h) - 0.7), Math.max(hA, h) + 0.25, 'wood', {
+        look: 'flume', label: 'ON THE FLUME', top: 'ob', hA, hB: h, slot: k,
+      });
+      if (h > 1.2) {
+        const sx = ax + (bx - ax) * t1;
+        const sz = az + (bz - az) * t1;
+        post(PK, sx, sz, 0.16, Math.max(0.3, h - 0.7), 'flumeStilt', 'wood');
+      }
+    }
+  }
+}
+
+// The Ferris wheel, turning slowly in the wind. Its A-frame legs (beams in
+// slices up to the hub) and the loading platform stand still; the rim, the
+// spokes and the gondolas turn, and game.js meets them where they are.
+export const WHEEL = {
+  x: 1810, z: 20, hubY: 21.5, r: 18, spokes: 16, cars: 16, spin: 0.05,
+  legSpread: 11, legZ: 2.4, rimHalf: 0.9,
+};
+// A gondola: a box this big, hung this far below its pivot on the rim.
+export const WHEEL_CAR = { hx: 0.7, hy: 0.6, hz: 0.75, drop: 1.25 };
+{
+  const W = WHEEL;
+  for (const sz of [-1, 1]) {
+    for (const sx of [-1, 1]) {
+      const fx = W.x + sx * W.legSpread;
+      const n = 12;
+      for (let k = 0; k < n; k++) {
+        const t0 = k / n;
+        const t1 = (k + 1) / n;
+        const x = fx + (W.x - fx) * ((t0 + t1) / 2);
+        beam(PK, x, W.z + sz * W.legZ, 1, 0, 0.5 + Math.abs(W.x - fx) / n, 0.5, W.hubY * t0, W.hubY * t1, 'metal', {
+          look: 'none', label: 'ON THE WHEEL', top: 'ob',
+        });
+      }
+    }
+  }
+  solid(PK, W.x - 7, W.x + 7, W.z - 4, W.z + 4, 0, 0.9, 'wood', { look: 'wheelDeck', top: 'slide' });
+  // The ticket shed by the wheel.
+  solid(PK, W.x + 14, W.x + 18, W.z - 10, W.z - 6, 0, 2.6, 'wood', { look: 'ticketBooth' });
+}
+
+// Overgrowth: grass gone to meadow inside the coaster, round the lagoon and
+// beside the wheel (the disc stops sooner in it).
+lawn(PK, 1548, 1622, 82, 138);
+lawn(PK, 1520, 1650, -120, 8);
+lawn(PK, 1760, 1860, -60, 80);
+lawn(PK, 1505, 1560, 20, 170);
+
 // ===========================================================================
 // Holes
 // ===========================================================================
@@ -632,6 +850,56 @@ export const THE_MALL = [
   },
 ];
 
+
+/** Starlight Lake Park — five holes through an abandoned amusement park. */
+export const STARLIGHT_LAKE = [
+  {
+    num: 1,
+    name: 'Front Gate',
+    par: 3,
+    tee: [1700, 0, -136],
+    basket: [1700, 0, -50],
+    fairway: 6,
+    blurb: 'Through the arch and the turnstiles · the fence is the boundary',
+  },
+  {
+    num: 2,
+    name: 'The Midway',
+    par: 4,
+    tee: [1700, 0, -36],
+    basket: [1700, 0, 128],
+    fairway: 9,
+    blurb: 'Between the game booths and past the dry fountain · booth roofs are out',
+  },
+  {
+    num: 3,
+    name: 'Coaster Lattice',
+    par: 3,
+    tee: [1682, 0, 142],
+    basket: [1588, 0, 112],
+    fairway: 5,
+    blurb: 'Thread the legs of the coaster into its infield · the track is out',
+  },
+  {
+    num: 4,
+    name: 'Flume Lagoon',
+    par: 4,
+    tee: [1662, 0, 44],
+    basket: [1585, 0, -62],
+    fairway: 6,
+    blurb: 'Past the log flume to the island · the lagoon is water',
+  },
+  {
+    num: 5,
+    name: 'The Wheel',
+    par: 4,
+    tee: [1656, 0, -100],
+    basket: [1810, 0, 9],
+    fairway: 9,
+    blurb: 'Across the back lot to the foot of the Ferris wheel',
+  },
+];
+
 export const COURSES = {
   riverfront: {
     id: 'riverfront',
@@ -650,6 +918,14 @@ export const COURSES = {
     holes: THE_MALL,
     indoor: true,
   },
+  park: {
+    id: 'park',
+    name: 'Starlight Lake Park',
+    location: 'Starlight Lake, Ohio',
+    biome: 'Abandoned Amusement Park',
+    blurb: 'The midway, a wooden coaster, the flume lagoon and the Ferris wheel, closed since 1979',
+    holes: STARLIGHT_LAKE,
+  },
 };
 
 for (const [key, c] of Object.entries(COURSES)) {
@@ -662,7 +938,7 @@ for (const [key, c] of Object.entries(COURSES)) {
 }
 
 export const HOLES = QUEEN_CITY;
-export const ALL_HOLES = [...QUEEN_CITY, ...THE_MALL];
+export const ALL_HOLES = [...QUEEN_CITY, ...THE_MALL, ...STARLIGHT_LAKE];
 
 // ===========================================================================
 // Geometry helpers
@@ -764,7 +1040,10 @@ export function isInWater(x, z) {
     const w = URBAN_WATER[i];
     const dx = (x - w.x) / w.rx;
     const dz = (z - w.z) / w.rz;
-    if (dx * dx + dz * dz < 1) return w;
+    if (dx * dx + dz * dz < 1) {
+      if (w.islands && w.islands.some((i) => (x - i.x) ** 2 + (z - i.z) ** 2 < i.r * i.r)) continue;
+      return w;
+    }
   }
   return null;
 }
