@@ -29,6 +29,7 @@ import {
   solidContact,
   SOLID_BOUNCE,
   CAROUSEL,
+  ESCALATORS,
   DISC_R,
   feet,
   getSurfaceType,
@@ -6232,10 +6233,179 @@ function tickWaterSounds(t) {
   }
 }
 
+// --- The mall's machines: the carousel's band organ and the escalators ---------
+// The organ plays an original waltz, sixteen bars round and round, louder as
+// the camera nears the carousel; the course music steps back while it does.
+const ORGAN_BEAT = 60 / 160;
+const ORGAN_CHORDS = {
+  C: [48, [60, 64, 67]],
+  G7: [43, [59, 62, 65]],
+  F: [41, [60, 65, 69]],
+  D7: [50, [60, 62, 66]],
+};
+// Each bar: its chord, then the tune as [midi note, beats].
+const ORGAN_TUNE = [
+  ['C', [[67, 1], [72, 1], [76, 1]]],
+  ['C', [[79, 2], [76, 1]]],
+  ['G7', [[77, 1], [74, 1], [71, 1]]],
+  ['G7', [[74, 3]]],
+  ['G7', [[77, 1], [76, 1], [74, 1]]],
+  ['G7', [[79, 2], [77, 1]]],
+  ['C', [[76, 1], [74, 1], [72, 1]]],
+  ['C', [[72, 3]]],
+  ['F', [[81, 2], [79, 1]]],
+  ['F', [[77, 1], [76, 1], [77, 1]]],
+  ['C', [[79, 2], [76, 1]]],
+  ['C', [[72, 3]]],
+  ['D7', [[78, 1], [81, 1], [78, 1]]],
+  ['G7', [[79, 1], [77, 1], [74, 1]]],
+  ['C', [[76, 1], [74, 1], [76, 1]]],
+  ['C', [[72, 3]]],
+];
+const ORGAN_RANGE = 40;
+const organ = { gain: null, next: 0, bar: 0, zone: 1 };
+const midiHz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+
+function organNote(freq, t, dur, level, type) {
+  const o = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(freq, t);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(level, t + 0.012);
+  g.gain.setValueAtTime(level, t + Math.max(0.02, dur - 0.05));
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(organ.gain);
+  o.start(t);
+  o.stop(t + dur + 0.02);
+}
+
+function scheduleOrganBar(bar, t0) {
+  const [chordName, tune] = ORGAN_TUNE[bar];
+  const [root, chord] = ORGAN_CHORDS[chordName];
+  // Oom-pah-pah: the bass on the first beat, the chord on the other two.
+  organNote(midiHz(root), t0, ORGAN_BEAT * 0.9, 0.22, 'triangle');
+  for (const beat of [1, 2]) {
+    for (const m of chord) organNote(midiHz(m), t0 + beat * ORGAN_BEAT, ORGAN_BEAT * 0.42, 0.05, 'square');
+  }
+  // The tune on reedy pipes, with a flute pipe an octave over them.
+  let at = t0;
+  for (const [m, beats] of tune) {
+    const dur = beats * ORGAN_BEAT * 0.94;
+    organNote(midiHz(m), at, dur, 0.09, 'square');
+    organNote(midiHz(m + 12), at, dur, 0.06, 'sine');
+    at += beats * ORGAN_BEAT;
+  }
+}
+
+function carouselNearness() {
+  if (state.mode !== 'play' || state.courseId !== 'mall') return 0;
+  const d = Math.max(0, Math.hypot(camera.position.x - CAROUSEL.x, camera.position.z - CAROUSEL.z) - CAROUSEL.roofR);
+  return THREE.MathUtils.clamp(1 - d / ORGAN_RANGE, 0, 1);
+}
+
+function tickCarouselOrgan() {
+  const near = carouselNearness();
+  const zone = 1 - 0.7 * near;
+  if (Math.abs(zone - organ.zone) > 0.02 || (zone === 1 && organ.zone !== 1)) {
+    organ.zone = zone;
+    music.setZoneLevel?.(zone);
+  }
+  const now = audioCtx.currentTime;
+  if (near <= 0) {
+    if (organ.gain) organ.gain.gain.setTargetAtTime(0, now, 0.3);
+    organ.next = 0;
+    return;
+  }
+  if (!organ.gain) {
+    organ.gain = audioCtx.createGain();
+    organ.gain.gain.setValueAtTime(0, now);
+    const lp = audioCtx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 2600;
+    organ.gain.connect(lp).connect(sfxDest());
+  }
+  organ.gain.gain.setTargetAtTime(0.2 * near * near, now, 0.3);
+  // Pick up where the tune would be, as if it had been playing all along.
+  if (organ.next < now) {
+    const barLen = 3 * ORGAN_BEAT;
+    organ.bar = Math.floor(now / barLen) % ORGAN_TUNE.length;
+    organ.next = Math.ceil(now / barLen) * barLen;
+  }
+  while (organ.next < now + 0.6) {
+    scheduleOrganBar(organ.bar, organ.next);
+    organ.bar = (organ.bar + 1) % ORGAN_TUNE.length;
+    organ.next += 3 * ORGAN_BEAT;
+  }
+}
+
+// An escalator: the motor's low hum and a step tread going over the comb
+// plate, 1.25 a second at 0.5 m/s, heard within a few metres.
+const ESC_RANGE = 22;
+const escalatorHum = { gain: null, nextTick: 0 };
+
+function escalatorNearness() {
+  if (state.mode !== 'play' || state.courseId !== 'mall') return 0;
+  let d = Infinity;
+  for (const e of ESCALATORS) {
+    const dx = Math.max(0, e.x0 - camera.position.x, camera.position.x - e.x1);
+    const dz = Math.max(0, e.z0 - camera.position.z, camera.position.z - e.z1);
+    d = Math.min(d, Math.hypot(dx, dz));
+  }
+  return THREE.MathUtils.clamp(1 - d / ESC_RANGE, 0, 1);
+}
+
+function escalatorTread(t, level) {
+  const src = audioCtx.createBufferSource();
+  src.buffer = noiseBuffer();
+  const bp = audioCtx.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.frequency.value = 1800;
+  bp.Q.value = 2;
+  const g = audioCtx.createGain();
+  g.gain.setValueAtTime(level, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+  src.connect(bp).connect(g).connect(sfxDest());
+  src.start(t, Math.random());
+  src.stop(t + 0.07);
+}
+
+function tickEscalators() {
+  const near = escalatorNearness();
+  const now = audioCtx.currentTime;
+  if (near <= 0 && !escalatorHum.gain) return;
+  if (!escalatorHum.gain) {
+    const src = audioCtx.createBufferSource();
+    src.buffer = noiseBuffer();
+    src.loop = true;
+    const bp = audioCtx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 150;
+    bp.Q.value = 1.4;
+    escalatorHum.gain = audioCtx.createGain();
+    escalatorHum.gain.gain.setValueAtTime(0, now);
+    src.connect(bp).connect(escalatorHum.gain).connect(sfxDest());
+    src.start(now, Math.random() * 1.5);
+  }
+  escalatorHum.gain.gain.setTargetAtTime(0.05 * near * near, now, 0.3);
+  if (near <= 0.25) {
+    escalatorHum.nextTick = 0;
+    return;
+  }
+  // Treads on the beat of the steps (0.4 m at 0.5 m/s), scheduled ahead.
+  if (escalatorHum.nextTick < now) escalatorHum.nextTick = now + 0.05;
+  while (escalatorHum.nextTick < now + 0.4) {
+    escalatorTread(escalatorHum.nextTick, 0.012 * near * near);
+    escalatorHum.nextTick += 0.8;
+  }
+}
+
 function tickTraffic(t) {
   if (t - lastTrafficT < 0.1) return;
   lastTrafficT = t;
   tickWaterSounds(t);
+  tickCarouselOrgan();
+  tickEscalators();
   const near = highwayNearness();
   if (near > 0 && !trafficGain) startTraffic();
   if (trafficGain) trafficGain.gain.setTargetAtTime(0.045 * near * near, audioCtx.currentTime, 0.4);
@@ -7725,7 +7895,7 @@ let hudWatching = false;
 // Optional zero-overhead ?perf live diagnostics overlay (off unless ?perf in URL)
 const PERF_ENABLED = new URLSearchParams(location.search).has('perf');
 // ?debug exposes the live game to the console for play-testing.
-if (new URLSearchParams(location.search).has('debug')) window.__dg = { state, throwState, camera, scene, world, renderer, applyShotDefaults, placeThrowerAtLie, updatePreview, landMark, makeFlight, stepThrow, treeInteraction, carouselHorseContact, finishRound, openLiveScorecard };
+if (new URLSearchParams(location.search).has('debug')) window.__dg = { state, throwState, camera, scene, world, renderer, applyShotDefaults, placeThrowerAtLie, updatePreview, landMark, makeFlight, stepThrow, treeInteraction, carouselHorseContact, finishRound, openLiveScorecard, sound: () => ({ ctx: audioCtx && audioCtx.state, organ: organ.gain && organ.gain.gain.value, zone: organ.zone, escalator: escalatorHum.gain && escalatorHum.gain.gain.value }) };
 let perfOverlayEl = null;
 let perfBootMs = 0;
 let perfLastFlush = 0;

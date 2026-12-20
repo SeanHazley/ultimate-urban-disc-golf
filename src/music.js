@@ -1136,6 +1136,9 @@ export function createMusicEngine() {
   let muted = false;
   let volume = DEFAULT_VOLUME;
   let ambienceVolume = 0.8;
+  // Held below 1 while music playing in the world (the mall carousel's
+  // organ) is near, so the two tunes don't play over each other.
+  let zoneLevel = 1;
   let windMph = 0;
   let windNodes = null;
   let timeOfDay = 'day';
@@ -1169,6 +1172,8 @@ export function createMusicEngine() {
     const now = safeTime(ctx, ctx.currentTime);
     const duckGain = ctx.createGain();
     duckGain.gain.setValueAtTime(1.0, now);
+    const zoneGain = ctx.createGain();
+    zoneGain.gain.setValueAtTime(safeGain(zoneLevel), now);
 
     const musicGain = ctx.createGain();
     musicGain.gain.setValueAtTime(muted ? 0.0001 : safeGain(volume), now);
@@ -1237,7 +1242,8 @@ export function createMusicEngine() {
     }
 
     reverbReturn.connect(duckGain);
-    duckGain.connect(musicGain);
+    duckGain.connect(zoneGain);
+    zoneGain.connect(musicGain);
     stingerDry.connect(musicGain);
     stingerWet.connect(reverbInput);
     musicGain.connect(warmthFilter);
@@ -1246,6 +1252,7 @@ export function createMusicEngine() {
 
     return {
       duckGain,
+      zoneGain,
       musicGain,
       warmthFilter,
       compressor,
@@ -1260,7 +1267,7 @@ export function createMusicEngine() {
       reverbReturn,
       stingerBus: { dry: stingerDry, wet: stingerWet },
       all: [
-        duckGain, musicGain, warmthFilter, compressor, reverbInput,
+        duckGain, zoneGain, musicGain, warmthFilter, compressor, reverbInput,
         delayL, delayR, dampL, dampR, fbL, fbR, merger, reverbReturn,
         stingerDry, stingerWet,
       ].filter(Boolean),
@@ -1696,6 +1703,15 @@ export function createMusicEngine() {
     applyTimeOfDay(0.22);
   }
 
+  /** Holds the course music at `level` (0.05–1) while music in the world is near. */
+  function setZoneLevel(level) {
+    const next = clamp(Number.isFinite(level) ? level : 1, 0.05, 1);
+    if (Math.abs(next - zoneLevel) < 0.01) return;
+    zoneLevel = next;
+    if (!audioCtx || !masterNodes || !masterNodes.zoneGain) return;
+    masterNodes.zoneGain.gain.setTargetAtTime(safeGain(zoneLevel), safeTime(audioCtx, audioCtx.currentTime), 0.4);
+  }
+
   function setAmbienceVolume(v) {
     if (!Number.isFinite(v)) return;
     ambienceVolume = clamp(v, 0, 1);
@@ -1725,6 +1741,7 @@ export function createMusicEngine() {
     setWindIntensity,
     setTimeOfDay,
     setAmbienceVolume,
+    setZoneLevel,
     playUiClick,
   };
 }
