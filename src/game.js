@@ -8115,14 +8115,17 @@ function frame(now) {
 // On a phone the shot panel is a sheet over the bottom half of the screen.
 // While it is up, lift the picture by a quarter of the height it covers, so
 // the thrower and the fairway sit in the open part above it rather than at
-// its edge; ease back when it tucks away for a throw or a flyover. Where the
-// panel sits at the side (a wider screen), nothing moves.
+// its edge; ease back when it tucks away for a throw or a flyover. On a phone
+// held sideways the panel takes the right half or so: slide the picture left
+// by a quarter of the width it covers, the same way. On a roomier screen,
+// with the panel at the side, nothing moves.
 const PANEL_SHIFT_SHARE = 0.25;
 const throwPanelEl = document.getElementById('throw-panel');
 const topbarEl = document.getElementById('topbar');
 const windChipEl = document.getElementById('wind-chip');
 const camControlsEl = document.getElementById('cam-controls');
 let panelShift = 0;
+let panelShiftX = 0;
 let camTop = -1;
 let topbarBottom = -1;
 function updateHudLayout(dt) {
@@ -8162,18 +8165,30 @@ function updateHudLayout(dt) {
       if (r.width > window.innerWidth * 0.7) target = Math.max(0, window.innerHeight - r.top) * PANEL_SHIFT_SHARE;
     }
   }
-  const next = Math.abs(target - panelShift) < 0.5 ? target : panelShift + (target - panelShift) * (1 - Math.exp(-dt * 9));
-  if (next === panelShift && (next !== 0) === Boolean(camera.view?.enabled)) return;
+  let targetX = 0;
+  if (state.mode === 'play' && window.innerHeight <= 500 && window.innerWidth > 640 && throwPanelEl && !hudWatching) {
+    const r = throwPanelEl.getBoundingClientRect();
+    if (r.width > window.innerWidth * 0.45) targetX = Math.max(0, window.innerWidth - r.left) * PANEL_SHIFT_SHARE;
+  }
+  const ease = (from, to) => (Math.abs(to - from) < 0.5 ? to : from + (to - from) * (1 - Math.exp(-dt * 9)));
+  const next = ease(panelShift, target);
+  const nextX = ease(panelShiftX, targetX);
+  if (next === panelShift && nextX === panelShiftX && (next !== 0 || nextX !== 0) === Boolean(camera.view?.enabled)) return;
   panelShift = next;
+  panelShiftX = nextX;
+  applyPanelViewOffset();
+}
+
+function applyPanelViewOffset() {
   const w = window.innerWidth;
   const h = window.innerHeight;
-  if (panelShift < 0.5) camera.clearViewOffset();
-  else camera.setViewOffset(w, h, 0, panelShift, w, h);
+  if (panelShift < 0.5 && panelShiftX < 0.5) camera.clearViewOffset();
+  else camera.setViewOffset(w, h, panelShiftX, panelShift, w, h);
 }
 
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
-  if (camera.view?.enabled) camera.setViewOffset(window.innerWidth, window.innerHeight, 0, panelShift, window.innerWidth, window.innerHeight);
+  if (camera.view?.enabled) applyPanelViewOffset();
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
   if (isMapOpen()) {

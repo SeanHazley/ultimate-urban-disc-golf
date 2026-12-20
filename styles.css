@@ -2957,6 +2957,39 @@ body.pro-controls .simple-only { display: none !important; }
 #throw-panel .simple-controls { gap: 6px; margin: 4px 0 2px; }
 #throw-panel .simple-btn { padding: 7px 4px; font-size: 13.5px; }
 
+/* A phone held sideways: too short for the panel in one column (it scrolled,
+   hiding Disc angle and Power). Disc choice on the left, the sliders on the
+   right, the release meter and throw button across the foot. The minimap
+   goes, as on an upright phone, and the camera buttons turn to icons in its
+   corner, clear of the panel. */
+@media (max-height: 500px) and (min-width: 641px) {
+  #throw-panel {
+    width: min(460px, calc(100vw - 24px));
+    display: grid;
+    grid-template-columns: 172px minmax(0, 1fr);
+    column-gap: 12px;
+    align-content: start;
+  }
+  #throw-panel > * { grid-column: 1 / -1; }
+  #throw-panel .panel-header { grid-column: 1; grid-row: 1; margin: 0 0 7px -13px; padding: 6px 0 5px 13px; }
+  #throw-panel .style-toggle { grid-column: 1; grid-row: 2; }
+  #throw-panel .disc-bag { grid-column: 1; grid-row: 3; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 4px; }
+  #throw-panel .shot-sliders,
+  #throw-panel .simple-controls { grid-column: 2; grid-row: 1 / span 3; align-self: start; margin-top: 8px; }
+  #throw-panel .shot-sliders { grid-template-columns: 62px minmax(0, 1fr); column-gap: 6px; row-gap: 3px; }
+  #throw-panel .throw-dock { grid-column: 1 / -1; }
+  #throw-panel .release-meter { margin: 5px 0 6px; }
+  #throw-panel #throw-btn { padding: 8px 0; }
+  #minimap { display: none; }
+  #cam-controls { left: 12px; transform: none; gap: 1px; padding: 3px; }
+  .cam-label,
+  .cam-sep,
+  .cam-btn kbd { display: none; }
+  .cam-glyph { display: block; }
+  .cam-btn,
+  .cam-btn.cam-icon { width: 34px; height: 32px; padding: 0; justify-content: center; }
+}
+
 /* ---- Playtest tools (` key or the menu's Playtest item) ---- */
 .playtest {
   position: fixed;
@@ -3098,6 +3131,25 @@ body.perf-mode #flight-telemetry {
   .coach { top: 8px; bottom: auto; transform: none; left: 8px; width: calc(100vw - 16px); }
   @keyframes coach-in { from { opacity: 0; } }
   @keyframes coach-bump { 40% { opacity: 0.6; } }
+}
+@media (max-height: 500px) and (min-width: 641px) {
+  /* A phone held sideways: the shot panel fills the right, and a full-size
+     coach under the top bar filled the rest, over the thrower, the line it
+     talks about and the camera buttons. Compact, over the top bar instead. */
+  .coach {
+    top: 6px;
+    left: 8px;
+    width: min(340px, calc(100vw - 488px));
+    min-width: 280px;
+    padding: 8px 11px 9px;
+    font-size: 12.5px;
+    line-height: 1.35;
+  }
+  .coach-top { margin-bottom: 2px; }
+  .coach-title { margin: 1px 0 3px; font-size: 18px; }
+  .coach-keys { margin-top: 4px; font-size: 11px; line-height: 1.4; }
+  .coach-actions { margin-top: 6px; }
+  .coach-btn { padding: 5px 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .coach, .coach.bump, .coach-focus { animation: none; }
