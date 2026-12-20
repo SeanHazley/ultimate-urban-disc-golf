@@ -1389,11 +1389,14 @@ input[type='range']::-moz-range-thumb {
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  justify-content: center;
   padding: 56px max(28px, 6vw) 72px;
 }
 
+/* Centred by its margins rather than by the column: when a menu is taller
+   than the screen (a phone held sideways), it starts at the top and scrolls,
+   rather than pushing its top half out of reach above the screen. */
 .menu-panel {
+  margin-block: auto;
   animation: panel-in 0.4s cubic-bezier(0.2, 0.9, 0.3, 1);
 }
 
@@ -2956,6 +2959,42 @@ body.pro-controls .simple-only { display: none !important; }
 /* Simple panel follows suit. */
 #throw-panel .simple-controls { gap: 6px; margin: 4px 0 2px; }
 #throw-panel .simple-btn { padding: 7px 4px; font-size: 13.5px; }
+
+/* A phone held sideways: the title's wordmark and menu side by side, as
+   stacked they stood 560 px tall on a 375 px screen. */
+@media (max-height: 500px) and (min-width: 641px) {
+  .title-inner { padding: 18px max(20px, 4vw) 40px; }
+  #menu-main { display: flex; align-items: center; gap: clamp(20px, 4vw, 56px); }
+  #menu-main .wordmark { padding-top: 0; }
+  #menu-main .wm-line { font-size: clamp(52px, 9.5vw, 96px); }
+  #menu-main .wm-kicker { font-size: clamp(20px, 3vw, 32px); }
+  #menu-main .trail-menu { margin-top: 0; gap: 2px; width: min(360px, 48vw); }
+  .trail-item { padding: 5px 12px 5px 8px; gap: 12px; }
+  .ti-label { font-size: 21px; }
+  .trail-primary .ti-label { font-size: 26px; }
+  .ti-sub { margin-top: 1px; font-size: 11px; }
+  .title-tags { bottom: 10px; }
+  /* The two courses side by side rather than one under the other. */
+  .course-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .course-sketch { height: 64px; }
+  /* The scorecard's table beside its totals and buttons, which fell below
+     the screen's foot. */
+  #scorecard { padding: 10px; }
+  #scorecard .card-panel {
+    width: min(800px, 100%);
+    padding: 16px 18px;
+    display: grid;
+    grid-template-columns: minmax(220px, 0.75fr) minmax(0, 1.25fr);
+    column-gap: 18px;
+    align-content: start;
+  }
+  #scorecard .card-panel > * { grid-column: 1; }
+  #scorecard .table-wrap { grid-column: 2; grid-row: 1 / span 6; max-height: calc(100vh - 54px); }
+  #scorecard .score-actions { margin-top: 10px; }
+  #scorecard .score-actions .solid-btn { flex: 1 1 100%; padding-top: 10px; padding-bottom: 10px; font-size: 16px; }
+  #scorecard .score-actions .alt-btn,
+  #scorecard .score-actions .ghost-btn { flex: 1 1 0; margin-left: 0; }
+}
 
 /* A phone held sideways: too short for the panel in one column (it scrolled,
    hiding Disc angle and Power). Disc choice on the left, the sliders on the
