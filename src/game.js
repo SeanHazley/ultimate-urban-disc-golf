@@ -7772,6 +7772,50 @@ function keepCameraClear(ax, ay, az, target) {
   return target;
 }
 
+// The aiming camera, kept clear of what stands behind the thrower. Walking
+// back from their head and stopping short of a wall can leave it a hand's
+// breadth away, looking at the back of their shirt, and in the city that is
+// common: a disc that hits a wall drops at its foot. So when it can't get a
+// proper distance back, it swings round the thrower along the wall, at head
+// height, taking the first spot that gives a view, or the roomiest if none
+// does. (Rising over a kiosk instead loses the thrower below the frame.)
+const AIM_CAM_GOOD = 2.2; // metres back from the thrower, along the ground
+const AIM_CAM_SWINGS = [0.5, -0.5, 1.0, -1.0, 1.5, -1.5];
+const _camTry = new THREE.Vector3();
+const _camBest = new THREE.Vector3();
+const _camAim = new THREE.Vector3();
+function clearAimCamera(target) {
+  const ax = thrower.position.x;
+  const az = thrower.position.z;
+  const ay = 1.5;
+  const wx = target.x;
+  const wy = target.y;
+  const wz = target.z;
+  let bestLen = -1;
+  // Room is distance back from the thrower: a camera parked over their head
+  // has height but no view of them.
+  const roomy = () => {
+    keepCameraClear(ax, ay, az, _camTry);
+    const len = Math.hypot(_camTry.x - ax, _camTry.z - az);
+    if (len > bestLen) {
+      bestLen = len;
+      _camBest.copy(_camTry);
+    }
+    return len >= AIM_CAM_GOOD;
+  };
+  _camTry.set(wx, wy, wz);
+  if (roomy()) return target.copy(_camBest);
+  const ox = wx - ax;
+  const oz = wz - az;
+  for (const a of AIM_CAM_SWINGS) {
+    const c = Math.cos(a);
+    const sn = Math.sin(a);
+    _camTry.set(ax + ox * c + oz * sn, wy, az - ox * sn + oz * c);
+    if (roomy()) return target.copy(_camBest);
+  }
+  return target.copy(_camBest);
+}
+
 function updateCamera(dt) {
   if (holeTour.active) {
     tickHoleTour(dt);
@@ -7787,6 +7831,7 @@ function updateCamera(dt) {
   }
   const yaw = facingYaw();
   const side = aimCamSide();
+  let aimCleared = false;
   const tx = thrower.position.x - Math.sin(yaw) * 3.55 - Math.cos(yaw) * side;
   const tz = thrower.position.z - Math.cos(yaw) * 3.55 + Math.sin(yaw) * side;
   const lx = thrower.position.x + Math.sin(yaw) * 12;
@@ -7862,23 +7907,27 @@ function updateCamera(dt) {
           if (checkBehind(c)) break;
         }
       }
-      camBehindCacheX = cx;
-      camBehindCacheY = cy;
-      camBehindCacheZ = cz;
+      _camAim.set(cx, cy, cz);
+      clearAimCamera(_camAim);
+      camBehindCacheX = _camAim.x;
+      camBehindCacheY = _camAim.y;
+      camBehindCacheZ = _camAim.z;
     }
     camTarget.set(camBehindCacheX, camBehindCacheY, camBehindCacheZ);
     camLookGoal.set(lx, 1.05, lz);
+    aimCleared = true;
   }
   if (!Number.isFinite(camTarget.x) || !Number.isFinite(camLookGoal.x)) {
     camTarget.set(tx, 1.52, tz);
     camLookGoal.set(lx, 1.05, lz);
+    aimCleared = false;
   }
   // Walls and ceilings: keep the camera on the near side of them.
   if ((throwState.flying || landing.active) && !throwState.releasing) {
     keepCameraClear(disc.position.x, Math.max(0.4, disc.position.y), disc.position.z, camTarget);
   } else if (camPeek.active || camOrbit.active) {
     keepCameraClear(camLookGoal.x, Math.max(0.6, camLookGoal.y), camLookGoal.z, camTarget);
-  } else {
+  } else if (!aimCleared) {
     keepCameraClear(thrower.position.x, 1.5, thrower.position.z, camTarget);
   }
   camera.position.lerp(camTarget, k);
@@ -7920,7 +7969,7 @@ let hudWatching = false;
 // Optional zero-overhead ?perf live diagnostics overlay (off unless ?perf in URL)
 const PERF_ENABLED = new URLSearchParams(location.search).has('perf');
 // ?debug exposes the live game to the console for play-testing.
-if (new URLSearchParams(location.search).has('debug')) window.__dg = { state, throwState, camera, scene, world, renderer, applyShotDefaults, placeThrowerAtLie, updatePreview, landMark, makeFlight, stepThrow, treeInteraction, carouselHorseContact, finishRound, openLiveScorecard, sound: () => ({ ctx: audioCtx && audioCtx.state, organ: organ.gain && organ.gain.gain.value, zone: organ.zone, escalator: escalatorHum.gain && escalatorHum.gain.gain.value }) };
+if (new URLSearchParams(location.search).has('debug')) window.__dg = { state, throwState, camera, scene, world, renderer, applyShotDefaults, placeThrowerAtLie, updatePreview, landMark, makeFlight, stepThrow, treeInteraction, carouselHorseContact, finishRound, openLiveScorecard, updateCamera, thrower, sound: () => ({ ctx: audioCtx && audioCtx.state, organ: organ.gain && organ.gain.gain.value, zone: organ.zone, escalator: escalatorHum.gain && escalatorHum.gain.gain.value }) };
 let perfOverlayEl = null;
 let perfBootMs = 0;
 let perfLastFlush = 0;
