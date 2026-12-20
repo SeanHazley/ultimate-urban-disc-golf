@@ -2722,6 +2722,16 @@ td.dim {
   .cam-btn kbd { display: none; }
 }
 
+/* A laptop screen (768 to 900 px tall): the title menu stood a little taller than
+   the screen. Tighter, so the wordmark and all six items fit. */
+@media (max-height: 960px) {
+  .title-inner { padding-top: 32px; padding-bottom: 44px; }
+  .wm-line { font-size: clamp(64px, min(11.5vw, 15vh), 156px); }
+  .wm-kicker { font-size: clamp(26px, min(4.2vw, 5.4vh), 56px); }
+  .trail-menu { margin-top: 18px; }
+  .trail-item { padding-top: 6px; padding-bottom: 6px; }
+}
+
 @media (max-height: 760px) {
   #throw-panel { padding-bottom: 10px; }
   /* The panel scrolls on a short screen (a phone held sideways): keep the
