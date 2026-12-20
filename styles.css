@@ -1193,6 +1193,7 @@ input[type='range']::-moz-range-thumb {
 .pin-delta.c1 { background: var(--paper); color: var(--ink); }
 .pin-delta.c2 { background: rgba(243, 234, 214, 0.18); color: var(--paper); }
 .pin-delta.far { background: transparent; color: rgba(243, 234, 214, 0.6); border: 1px dashed var(--line-strong); }
+.pin-delta.out { background: #e5383b; color: #fff6e0; }
 
 #throw-btn {
   width: 100%;

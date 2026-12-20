@@ -1591,9 +1591,20 @@ let landMarkInWater = false;
 // bounces are deterministic), and an amber landing marker flags a line that
 // only gets there by way of a tree.
 let landMarkTreeStop = false;
+// Why the guided flight ended, when that costs a stroke: 'On the roof',
+// 'In the water', 'Out of bounds', 'Missed mando'. Null when it plays on.
+let landMarkOut = null;
 
 // Where the live flight ends early (splash, a roof, out of bounds), so the
 // guide ends in the same place. Mirrors the checks in the flight loop.
+function guideOutLabel(p, f) {
+  let label = 'OUT OF BOUNDS';
+  if (f && f.roofOut) label = f.roofOut.label;
+  else if (inPark(p.x, p.z) && isInWater(p.x, p.z)) label = 'IN THE WATER';
+  else if (inPark(p.x, p.z)) label = (obZoneAt(p.x, p.z) || {}).label || label;
+  return label.charAt(0) + label.slice(1).toLowerCase();
+}
+
 function guideFlightEnds(p, f) {
   if (f && f.roofOut) return true;
   if (!inPark(p.x, p.z)) return true;
@@ -1626,11 +1637,11 @@ function guideTreeContact(f) {
 }
 
 function syncLandMarkColor() {
-  if (landMarkTreeStop && !landMarkInWater) {
+  if (landMarkTreeStop && !landMarkInWater && !landMarkOut) {
     landCore.material.color.setHex(0xf59e0b);
     landRing.material.color.setHex(0xffd27a);
     landPulse.material.color.setHex(0xf59e0b);
-  } else if (landMarkInWater) {
+  } else if (landMarkInWater || landMarkOut) {
     landCore.material.color.setHex(0xe5383b);
     landRing.material.color.setHex(0xff6b6b);
     landPulse.material.color.setHex(0xe5383b);
@@ -2451,8 +2462,9 @@ function wallKick(f, s, salt) {
 }
 
 // Low things a disc can come to rest on, as it would: a bench, a planter, a
-// parked car, a table or the lid of a bin. A thin post or railing it can't.
-const TOP_REACH = 2.2;
+// parked car, a table, the lid of a bin or the roof of a mall kiosk (2.6 m).
+// A thin post or railing it can't.
+const TOP_REACH = 2.9;
 const TOP_FRICTION = { car: 2.6, metal: 2.8, glass: 2.4, wood: 3.4, stone: 3.6, concrete: 3.6 };
 let _restMat = null;
 function restHeightUnder(p) {
@@ -3759,6 +3771,7 @@ function updatePreview() {
   _previewLast.copy(_previewOrigin);
   let previewBasketHit = null;
   let treeStop = false;
+  let out = null;
   const h = currentHole();
   const wind = guideWind();
   const stillAir = wind === STILL_AIR && Math.hypot(state.wind.x, state.wind.z) > 0.2;
@@ -3772,6 +3785,7 @@ function updatePreview() {
       const prevZ = f.pos.z;
       s = stepThrow(f, FLIGHT_DT, wind);
       if (guideMandoMiss(prevZ, f.pos)) {
+        out = 'Missed mando';
         s = 'stop';
         break;
       }
@@ -3786,6 +3800,7 @@ function updatePreview() {
         basketBounce(f.vel, contact);
       }
       if (guideFlightEnds(f.pos, f)) {
+        out = guideOutLabel(f.pos, f);
         s = 'stop';
         break;
       }
@@ -3825,8 +3840,15 @@ function updatePreview() {
   previewGeo.attributes.aProgress.needsUpdate = true;
   previewGeo.setDrawRange(0, count);
   previewGeo.computeBoundingSphere();
-  landMark.position.set(_previewLast.x, 0.04, _previewLast.z);
+  // On whatever it comes down on: a bench, a kiosk, a car, a roof.
+  let markY = 0;
+  if (previewBasketHit !== 'in') {
+    if (f.roofOut) markY = Math.max(0, _previewLast.y - GROUND);
+    else if (f.floor > GROUND && _previewLast.y < f.floor + 0.05) markY = f.floor - GROUND;
+  }
+  landMark.position.set(_previewLast.x, markY + 0.04, _previewLast.z);
   landMark.visible = true;
+  landMarkOut = previewBasketHit === 'in' ? null : out;
   landMarkInWater = isInWater(_previewLast.x, _previewLast.z);
   syncLandMarkColor();
 
@@ -3841,6 +3863,9 @@ function updatePreview() {
       // Pro Wind: no spoilers. Give distance only and remind that this is calm air.
       pinDeltaReadout.textContent = `Still air · ${farFt > pinDistFt + 10 ? farText : `${pinDistFt} ft`}`;
       pinDeltaReadout.className = 'pin-delta far';
+    } else if (landMarkOut) {
+      pinDeltaReadout.textContent = `+1 · ${landMarkOut}`;
+      pinDeltaReadout.className = 'pin-delta out';
     } else if (previewBasketHit === 'in') {
       pinDeltaReadout.textContent = 'Chains! · In the basket';
       pinDeltaReadout.className = 'pin-delta chains';
